@@ -1,4 +1,19 @@
-import { Badge, Callout, Card, DataTable, EmptyState, ErrorState, Section, Skeleton, StateView } from '@isa/ui';
+import {
+  Badge,
+  barsHeight,
+  Callout,
+  Card,
+  ChartFrame,
+  DataTable,
+  Disclosure,
+  DivergingBars,
+  EmptyState,
+  ErrorState,
+  HEX_GRID,
+  Section,
+  Skeleton,
+  StateView,
+} from '@isa/ui';
 import { Link } from 'react-router';
 import { useAllocation } from '../api/queries';
 import { useFilters } from '../lib/filters';
@@ -9,7 +24,7 @@ import { ScreenHead } from '../shell/ScreenHead';
 
 /**
  * "Where have I drifted from target?" Drift is a policy fact, not performance, so it is never green or red:
- * outside the band is a warning, inside is neutral. Diverging bars arrive with the charts in Phase 4.
+ * outside the band is a warning, inside is neutral: one colour for every bar, with the band drawn on the chart.
  */
 export function Allocation() {
   const query = useAllocation();
@@ -47,68 +62,98 @@ export function Allocation() {
       <Section label="By holding">
         <CardBoundary label="Drift by holding">
           <Card as="section" aria-label="Drift by holding">
-            <StateView
+            <span className="micro">
+              Drift from target
+              {data?.policy ? ` · dashed lines mark the ±${fmtPct(data.policy.limits.rebalanceBand)} band` : ''}
+            </span>
+            <ChartFrame
               state={toState(
                 query,
-                (d) => d.byInstrument,
+                (d) => d.byInstrument.filter((r) => r.drift !== null),
                 (r) => r.length === 0,
               )}
-              loading={() => <Skeleton height="var(--h-row-compact)" />}
-              empty={() => <EmptyState title="No holdings yet" />}
-              error={(m) => <ErrorState message={m} />}
+              height={barsHeight(Math.max(1, data?.byInstrument.filter((r) => r.drift !== null).length ?? 3))}
+              emptyTitle="No targets to drift from"
+              emptyText="Set targets in Settings to see drift."
             >
-              {(rows) => (
-                <DataTable
-                  caption="Weight against target for each holding"
-                  rows={rows}
-                  rowKey={(r) => String(r.instrumentId)}
-                  sort={sort}
-                  onSort={(key, dir) => setFilters({ sort: key, dir })}
-                  columns={[
-                    {
-                      key: 'ticker',
-                      header: 'Holding',
-                      render: (r) => <Link to={`/holdings/${encodeURIComponent(r.ticker)}`}>{r.ticker}</Link>,
-                      sortValue: (r) => r.ticker,
-                    },
-                    {
-                      key: 'weight',
-                      header: 'Weight',
-                      align: 'right',
-                      render: (r) => fmtPct(r.weight),
-                      sortValue: (r) => r.weight,
-                    },
-                    {
-                      key: 'target',
-                      header: 'Target',
-                      align: 'right',
-                      render: (r) => fmtPct(r.target),
-                      sortValue: (r) => r.target,
-                    },
-                    {
-                      key: 'drift',
-                      header: 'Drift',
-                      align: 'right',
-                      render: (r) => fmtPp(r.drift),
-                      sortValue: (r) => (r.drift === null ? null : Math.abs(r.drift)),
-                    },
-                    {
-                      key: 'band',
-                      header: 'Band',
-                      render: (r) =>
-                        r.withinBand === null ? (
-                          <Badge>No target</Badge>
-                        ) : r.withinBand ? (
-                          <Badge>Within</Badge>
-                        ) : (
-                          <Badge tone="warn">Outside</Badge>
-                        ),
-                      sortValue: (r) => (r.withinBand === null ? null : r.withinBand ? 1 : 0),
-                    },
-                  ]}
+              {(rows, size) => (
+                <DivergingBars
+                  rows={[...rows]
+                    .sort((a, b) => b.drift! - a.drift!)
+                    .map((r) => ({ key: r.ticker, label: r.ticker, value: r.drift! }))}
+                  width={size.width}
+                  band={data?.policy?.limits.rebalanceBand}
+                  format={fmtPp}
+                  label={`Drift from target. ${rows.filter((r) => r.withinBand === false).length} of ${rows.length} holdings are outside the band.`}
+                  selected={filters.ticker}
+                  onSelect={(t) => setFilters({ ticker: filters.ticker === t ? undefined : t })}
                 />
               )}
-            </StateView>
+            </ChartFrame>
+            <Disclosure summary="View as table">
+              <StateView
+                state={toState(
+                  query,
+                  (d) => d.byInstrument,
+                  (r) => r.length === 0,
+                )}
+                loading={() => <Skeleton height="var(--h-row-compact)" />}
+                empty={() => <EmptyState title="No holdings yet" />}
+                error={(m) => <ErrorState message={m} />}
+              >
+                {(rows) => (
+                  <DataTable
+                    caption="Weight against target for each holding"
+                    rows={rows}
+                    rowKey={(r) => String(r.instrumentId)}
+                    sort={sort}
+                    onSort={(key, dir) => setFilters({ sort: key, dir })}
+                    columns={[
+                      {
+                        key: 'ticker',
+                        header: 'Holding',
+                        render: (r) => <Link to={`/holdings/${encodeURIComponent(r.ticker)}`}>{r.ticker}</Link>,
+                        sortValue: (r) => r.ticker,
+                      },
+                      {
+                        key: 'weight',
+                        header: 'Weight',
+                        align: 'right',
+                        render: (r) => fmtPct(r.weight),
+                        sortValue: (r) => r.weight,
+                      },
+                      {
+                        key: 'target',
+                        header: 'Target',
+                        align: 'right',
+                        render: (r) => fmtPct(r.target),
+                        sortValue: (r) => r.target,
+                      },
+                      {
+                        key: 'drift',
+                        header: 'Drift',
+                        align: 'right',
+                        render: (r) => fmtPp(r.drift),
+                        sortValue: (r) => (r.drift === null ? null : Math.abs(r.drift)),
+                      },
+                      {
+                        key: 'band',
+                        header: 'Band',
+                        render: (r) =>
+                          r.withinBand === null ? (
+                            <Badge>No target</Badge>
+                          ) : r.withinBand ? (
+                            <Badge>Within</Badge>
+                          ) : (
+                            <Badge tone="warn">Outside</Badge>
+                          ),
+                        sortValue: (r) => (r.withinBand === null ? null : r.withinBand ? 1 : 0),
+                      },
+                    ]}
+                  />
+                )}
+              </StateView>
+            </Disclosure>
           </Card>
         </CardBoundary>
       </Section>
@@ -116,35 +161,99 @@ export function Allocation() {
       <Section label="By theme">
         <CardBoundary label="Drift by theme">
           <Card as="section" aria-label="Drift by theme">
-            <StateView
+            <ChartFrame
               state={toState(
                 query,
-                (d) => d.byTheme,
+                (d) => d.byTheme.filter((t) => t.target !== null),
                 (r) => r.length === 0,
               )}
-              loading={() => <Skeleton height="var(--h-row-compact)" />}
-              empty={() => <EmptyState title="No themes yet" />}
-              error={(m) => <ErrorState message={m} />}
+              height={barsHeight(Math.max(1, data?.byTheme.filter((t) => t.target !== null).length ?? 3))}
+              emptyTitle="No targets to drift from"
             >
-              {(rows) => (
+              {(rows, size) => (
+                <DivergingBars
+                  rows={rows.map((t) => ({ key: t.theme, label: t.theme, value: t.weight - t.target! }))}
+                  width={size.width}
+                  format={fmtPp}
+                  label="Drift from target by theme."
+                />
+              )}
+            </ChartFrame>
+            <Disclosure summary="View as table">
+              <StateView
+                state={toState(
+                  query,
+                  (d) => d.byTheme,
+                  (r) => r.length === 0,
+                )}
+                loading={() => <Skeleton height="var(--h-row-compact)" />}
+                empty={() => <EmptyState title="No themes yet" />}
+                error={(m) => <ErrorState message={m} />}
+              >
+                {(rows) => (
+                  <DataTable
+                    caption="Weight against target for each theme"
+                    rows={rows}
+                    rowKey={(r) => r.theme}
+                    columns={[
+                      { key: 'theme', header: 'Theme', render: (r) => r.theme },
+                      { key: 'weight', header: 'Weight', align: 'right', render: (r) => fmtPct(r.weight) },
+                      { key: 'target', header: 'Target', align: 'right', render: (r) => fmtPct(r.target) },
+                      {
+                        key: 'drift',
+                        header: 'Drift',
+                        align: 'right',
+                        render: (r) => fmtPp(r.target === null ? null : r.weight - r.target),
+                      },
+                    ]}
+                  />
+                )}
+              </StateView>
+            </Disclosure>
+          </Card>
+        </CardBoundary>
+      </Section>
+
+      <Section label="By domicile">
+        <CardBoundary label="Exposure by domicile">
+          <Card as="section" aria-label="Exposure by domicile">
+            <span className="caption measure">
+              Where each holding is listed or registered. A global fund registered in Ireland counts as Ireland: this is
+              not look-through exposure to the companies inside it.
+            </span>
+            <ChartFrame
+              state={toState(
+                query,
+                (d) => d.byDomicile,
+                (r) => r.length === 0,
+              )}
+              height={barsHeight(Math.max(1, data?.byDomicile.length ?? 3))}
+              emptyTitle="No holdings yet"
+              table={(rows) => (
                 <DataTable
-                  caption="Weight against target for each theme"
+                  caption="Share of the portfolio by domicile"
                   rows={rows}
-                  rowKey={(r) => r.theme}
+                  rowKey={(r) => r.country}
                   columns={[
-                    { key: 'theme', header: 'Theme', render: (r) => r.theme },
-                    { key: 'weight', header: 'Weight', align: 'right', render: (r) => fmtPct(r.weight) },
-                    { key: 'target', header: 'Target', align: 'right', render: (r) => fmtPct(r.target) },
-                    {
-                      key: 'drift',
-                      header: 'Drift',
-                      align: 'right',
-                      render: (r) => fmtPp(r.target === null ? null : r.weight - r.target),
-                    },
+                    { key: 'country', header: 'Domicile', render: (r) => HEX_GRID[r.country]?.name ?? r.country },
+                    { key: 'weight', header: 'Share', align: 'right', render: (r) => fmtPct(r.weight) },
                   ]}
                 />
               )}
-            </StateView>
+            >
+              {(rows, size) => (
+                <DivergingBars
+                  rows={rows.map((r) => ({
+                    key: r.country,
+                    label: HEX_GRID[r.country]?.name ?? r.country,
+                    value: r.weight,
+                  }))}
+                  width={size.width}
+                  format={fmtPct}
+                  label={`Share of the portfolio by domicile: ${rows.map((r) => `${HEX_GRID[r.country]?.name ?? r.country} ${fmtPct(r.weight)}`).join(', ')}.`}
+                />
+              )}
+            </ChartFrame>
           </Card>
         </CardBoundary>
       </Section>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Disclosure } from './components/Disclosure';
 import { DeltaPill, directionOf } from './components/Pill';
 import { StatTile } from './components/StatTile';
 import { StatusDot } from './components/Badge';
@@ -39,6 +40,34 @@ describe('StateView', () => {
   ] as const)('renders exactly one arm for %o', (state, text) => {
     const { container } = render(<StateView state={state} {...arms} />);
     expect(container.textContent).toBe(text);
+  });
+});
+
+describe('Disclosure', () => {
+  // A closed panel has zero height but stays mounted for its transition; it must not stay reachable by keyboard.
+  it('renders nothing behind a panel until it is first opened', () => {
+    render(
+      <Disclosure summary="View as table">
+        <button type="button">Inside</button>
+      </Disclosure>,
+    );
+    expect(screen.queryByText('Inside')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View as table' }));
+    expect(screen.getByRole('button', { name: 'Inside' })).toBeDefined();
+  });
+
+  it('takes a closed panel out of the tab order and the accessibility tree, and puts it back when opened', () => {
+    render(
+      <Disclosure summary="View as table">
+        <button type="button">Inside</button>
+      </Disclosure>,
+    );
+    const trigger = screen.getByRole('button', { name: 'View as table' });
+    fireEvent.click(trigger);
+    const inside = screen.getByText('Inside');
+    expect(inside.closest('[inert]')).toBeNull();
+    fireEvent.click(trigger);
+    expect(inside.closest('[inert]')).not.toBeNull();
   });
 });
 

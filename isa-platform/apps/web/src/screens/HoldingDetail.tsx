@@ -1,11 +1,10 @@
-import { isPriceRange, PRICE_RANGES, type HoldingDetailData, type PriceRange } from '@isa/domain';
+import { drawdowns, isPriceRange, PRICE_RANGES, type HoldingDetailData, type PriceRange } from '@isa/domain';
 import {
   Badge,
   Card,
   DataTable,
   DeltaPill,
   directionOf,
-  Disclosure,
   EmptyState,
   ErrorState,
   formatGbpDetail,
@@ -13,8 +12,14 @@ import {
   Grid,
   SegmentedControl,
   Skeleton,
-  Sparkline,
+  ChartFrame,
+  CrosshairProvider,
+  PriceChart,
+  PriceLegend,
+  RangeBrush,
+  ready,
   StateView,
+  UnderwaterChart,
   type DataState,
 } from '@isa/ui';
 import { Link, useParams } from 'react-router';
@@ -86,17 +91,22 @@ export default function HoldingDetail() {
         />
       </header>
 
-      <Grid>
+      <div className="isa-section">
         <CardBoundary label="Price">
           <PriceCard state={state} range={range} />
         </CardBoundary>
-        <CardBoundary label="Position">
-          <PositionCard state={state} />
-        </CardBoundary>
-        <CardBoundary label="Policy and risk">
-          <PolicyCard state={state} />
-        </CardBoundary>
-      </Grid>
+      </div>
+
+      <div className="isa-section">
+        <Grid>
+          <CardBoundary label="Position">
+            <PositionCard state={state} />
+          </CardBoundary>
+          <CardBoundary label="Policy and risk">
+            <PolicyCard state={state} />
+          </CardBoundary>
+        </Grid>
+      </div>
 
       <div className="isa-section">
         <Grid>
@@ -122,50 +132,74 @@ const loadingRows = () => (
 );
 
 function PriceCard({ state, range }: { state: S; range: PriceRange }) {
+  const [filters, setFilters] = useFilters();
   return (
     <Card as="section" aria-label="Price">
-      <span className="micro">Price · {range}</span>
+      <span className="micro">
+        Price · {range}
+        {filters.from && filters.to ? ` · zoomed to ${fmtDate(filters.from)} – ${fmtDate(filters.to)}` : ''}
+      </span>
       <StateView
         state={state}
-        loading={loadingRows}
+        loading={() => <Skeleton height="var(--s-9)" />}
         empty={() => <EmptyState title="No prices yet" />}
         error={(m) => <ErrorState message={m} />}
       >
         {(d) => {
-          const p = d.prices;
-          if (p.length === 0) return <EmptyState title="No prices in this range" />;
-          const closes = p.map((x) => x.close);
+          if (d.prices.length < 2) return <EmptyState title="Not enough prices in this range to draw" />;
           const cur = d.instrument.currency;
-          const lastRow = p.at(-1)!;
+          const fmt = (v: number) => fmtPrice(v, cur);
+          // The brushed window lives in the URL; the context chart always shows the whole loaded range.
+          const zoomed =
+            filters.from && filters.to
+              ? d.prices.filter((p) => p.date >= filters.from! && p.date <= filters.to!)
+              : d.prices;
+          const shown = zoomed.length >= 2 ? zoomed : d.prices;
+          const dd = drawdowns(shown.map((p) => p.close));
+          const under = shown.map((p, i) => ({ date: p.date, drawdown: dd[i]! }));
           return (
-            <>
-              {/* The full price chart with moving averages arrives in Phase 4; this is the interim line. */}
-              <Sparkline values={closes} label={`${d.instrument.ticker} closing price, ${range}`} />
-              <dl className="isa-kv">
-                <dt>High</dt>
-                <dd>{fmtPrice(Math.max(...closes), cur)}</dd>
-                <dt>Low</dt>
-                <dd>{fmtPrice(Math.min(...closes), cur)}</dd>
-                <dt>50-day average</dt>
-                <dd>{fmtPrice(lastRow.sma50, cur)}</dd>
-                <dt>200-day average</dt>
-                <dd>{fmtPrice(lastRow.sma200, cur)}</dd>
-                <dt>Source</dt>
-                <dd>{lastRow.source}</dd>
-              </dl>
-              <Disclosure summary="View as table">
-                <DataTable
-                  caption={`${d.instrument.ticker} closing prices`}
-                  columns={[
-                    { key: 'date', header: 'Date', render: (r) => fmtDate(r.date) },
-                    { key: 'close', header: 'Close', align: 'right', render: (r) => fmtPrice(r.close, cur) },
-                    { key: 'gbp', header: 'In pounds', align: 'right', render: (r) => formatGbpDetail(r.closeGbp) },
-                  ]}
-                  rows={[...p].reverse()}
-                  rowKey={(r) => r.date}
-                />
-              </Disclosure>
-            </>
+            <CrosshairProvider>
+              <PriceLegend />
+              <ChartFrame
+                state={ready(shown)}
+                height={260}
+                table={(rows) => (
+                  <DataTable
+                    caption={`${d.instrument.ticker} closing prices`}
+                    columns={[
+                      { key: 'date', header: 'Date', render: (r) => fmtDate(r.date) },
+                      { key: 'close', header: 'Close', align: 'right', render: (r) => fmtPrice(r.close, cur) },
+                      { key: 'sma50', header: '50-day avg', align: 'right', render: (r) => fmtPrice(r.sma50, cur) },
+                      { key: 'sma200', header: '200-day avg', align: 'right', render: (r) => fmtPrice(r.sma200, cur) },
+                      { key: 'gbp', header: 'In pounds', align: 'right', render: (r) => formatGbpDetail(r.closeGbp) },
+                    ]}
+                    rows={[...rows].reverse()}
+                    rowKey={(r) => r.date}
+                  />
+                )}
+              >
+                {(rows, size) => <PriceChart points={rows} format={fmt} name={d.instrument.name} {...size} />}
+              </ChartFrame>
+              <span className="micro">Whole range</span>
+              <ChartFrame state={ready(d.prices)} height={48}>
+                {(rows, size) => (
+                  <RangeBrush
+                    points={rows.map((p) => ({ date: p.date, value: p.close }))}
+                    width={size.width}
+                    marginLeft={48}
+                    value={filters.from && filters.to ? { from: filters.from, to: filters.to } : null}
+                    onChange={(r) => setFilters({ from: r?.from, to: r?.to })}
+                  />
+                )}
+              </ChartFrame>
+              <p className="caption">Drag across the strip above to zoom; click it to reset.</p>
+              <span className="micro">Below its running peak</span>
+              <ChartFrame state={ready(under)} height={130}>
+                {(rows, size) => (
+                  <UnderwaterChart points={rows} label={`${d.instrument.ticker} in this range`} {...size} />
+                )}
+              </ChartFrame>
+            </CrosshairProvider>
           );
         }}
       </StateView>

@@ -1,4 +1,4 @@
-import type { ApiResponse, RiskData } from '@isa/domain';
+import { effectiveNumberOfHoldings, type ApiResponse, type RiskData } from '@isa/domain';
 import type { Sql } from '@isa/db';
 import { buildMeta, loadProvenance } from '../meta';
 
@@ -33,12 +33,14 @@ export async function getRisk(sql: Sql, now: Date, buildVersion: string): Promis
       ).map((r) => ({ i: Number(r.i), j: Number(r.j), rho: r.rho, n: Number(r.n) }))
     : [];
 
-  const series = await sql<{ date: string; drawdown: number }[]>`
-    select trade_date::text as date, drawdown::float8 as drawdown from portfolio_index_daily order by trade_date`;
+  const series = await sql<{ date: string; index: number; drawdown: number }[]>`
+    select trade_date::text as date, index_value::float8 as index, drawdown::float8 as drawdown
+    from portfolio_index_daily order by trade_date`;
   const max = series.length ? Math.min(...series.map((s) => s.drawdown)) : null;
 
   return {
     data: {
+      effectiveHoldings: contributions.length ? effectiveNumberOfHoldings(contributions.map((c) => c.weight)) : null,
       expectedShortfall: {
         gbp: portfolio?.es ?? null,
         confidence: 0.95,

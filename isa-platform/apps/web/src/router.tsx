@@ -2,15 +2,16 @@ import { lazy } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { AppShell } from './shell/AppShell';
 import { ErrorScreen, NotFound } from './shell/ErrorScreen';
-import { Allocation } from './screens/Allocation';
-import { Holdings } from './screens/Holdings';
 import { Journal } from './screens/Journal';
 import { Overview } from './screens/Overview';
 import { Settings } from './screens/Settings';
 import { Watchlist } from './screens/Watchlist';
 
-// The heaviest screens (charts arrive in Phase 4) load on demand: the overview should not pay for them.
+// Every screen with a chart loads on demand, so the overview never pays for the chart code (D-027). Named
+// exports are mapped to the default that lazy() expects.
+const Holdings = lazy(() => import('./screens/Holdings').then((m) => ({ default: m.Holdings })));
 const HoldingDetail = lazy(() => import('./screens/HoldingDetail'));
+const Allocation = lazy(() => import('./screens/Allocation').then((m) => ({ default: m.Allocation })));
 const Risk = lazy(() => import('./screens/Risk'));
 
 export const routes: RouteObject[] = [

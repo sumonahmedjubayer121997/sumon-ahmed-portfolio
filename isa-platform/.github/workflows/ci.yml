@@ -35,6 +35,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build -w apps/web
+      - run: npm run check:bundle
 
   storybook:
     name: Storybook (accessibility, layout stability)

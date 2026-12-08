@@ -32,6 +32,7 @@
     "storybook": "npm run storybook -w packages/ui --",
     "build-storybook": "npm run build-storybook -w packages/ui",
     "test:a11y": "node scripts/storybook-a11y.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "doctor": "node scripts/preflight.mjs && node --env-file-if-exists=.env --import tsx scripts/doctor.ts",
     "setup:env": "node scripts/setup-env.mjs"
   },

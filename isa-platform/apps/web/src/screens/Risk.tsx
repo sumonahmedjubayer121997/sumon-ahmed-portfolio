@@ -1,4 +1,4 @@
-import type { RiskData } from '@isa/domain';
+import { historicalTailRisk, logReturns, rollingSums, type RiskData } from '@isa/domain';
 import {
   Button,
   Card,
@@ -11,8 +11,21 @@ import {
   Skeleton,
   StateView,
   StatTile,
+  ChartFrame,
+  CorrelationHeatmap,
+  CrosshairProvider,
+  Disclosure,
+  HeatLegend,
+  heatmapHeight,
+  LineChart,
+  ReturnHistogram,
+  StackLegend,
+  UnderwaterChart,
+  WeightRiskStack,
+  ready,
   type DataState,
 } from '@isa/ui';
+import { memo, useMemo } from 'react';
 import { useRisk } from '../api/queries';
 import { useFilters } from '../lib/filters';
 import { fmtNumber, fmtPct } from '../lib/format';
@@ -29,10 +42,18 @@ export default function Risk() {
   const [filters, setFilters] = useFilters();
   const selected = filters.ticker;
   const toggle = (ticker: string) => setFilters({ ticker: selected === ticker ? undefined : ticker });
-  const state = toState(
-    query,
-    (d) => d,
-    (d) => d.contributions.length === 0,
+  // One stable state object while the data is unchanged, so the charts below that ignore the selection can skip
+  // re-rendering when it changes (D-027).
+  const { status, data, error } = query;
+  const state = useMemo(
+    () =>
+      toState(
+        query,
+        (d) => d,
+        (d) => d.contributions.length === 0,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the query's identity changes every render
+    [status, data, error],
   );
   const es = query.data?.data.expectedShortfall;
 
@@ -68,6 +89,14 @@ export default function Risk() {
               )}
             />
           </CardBoundary>
+          <CardBoundary label="Effective holdings">
+            <StatTile
+              label="Effective number of holdings"
+              state={mapState(state, (d) =>
+                d.effectiveHoldings === null ? null : { value: d.effectiveHoldings.toFixed(1) },
+              )}
+            />
+          </CardBoundary>
           <CardBoundary label="Deepest drawdown">
             <StatTile
               label="Deepest fall in the history"
@@ -82,43 +111,66 @@ export default function Risk() {
       <Section label="Which holding drives it">
         <CardBoundary label="Risk contribution">
           <Card as="section" aria-label="Risk contribution">
-            <StateView
-              state={state}
-              loading={() => <Skeleton height="var(--h-row-compact)" />}
-              empty={() => <EmptyState title="No holdings yet" />}
-              error={(m) => <ErrorState message={m} />}
-            >
-              {(d) => (
-                <DataTable
-                  caption="Each holding's share of portfolio risk against its weight. Select a holding to filter the correlations."
-                  rows={d.contributions}
-                  rowKey={(c) => String(c.instrumentId)}
-                  columns={[
-                    {
-                      key: 'ticker',
-                      header: 'Holding',
-                      render: (c) => (
-                        <button
-                          type="button"
-                          className="isa-chip"
-                          aria-pressed={selected === c.ticker}
-                          onClick={() => toggle(c.ticker)}
-                        >
-                          {c.ticker}
-                        </button>
-                      ),
-                    },
-                    { key: 'weight', header: 'Weight', align: 'right', render: (c) => fmtPct(c.weight) },
-                    { key: 'risk', header: 'Risk share', align: 'right', render: (c) => fmtPct(c.riskShare) },
-                    {
-                      key: 'ratio',
-                      header: 'Risk per weight',
-                      align: 'right',
-                      render: (c) =>
-                        c.riskShare === null || !c.weight ? '—' : `${fmtNumber(c.riskShare / c.weight)}×`,
-                    },
-                  ]}
+            <ChartFrame state={state} height={130} emptyTitle="No holdings yet">
+              {(d, size) => (
+                <WeightRiskStack
+                  holdings={d.contributions.map((c) => ({
+                    key: c.ticker,
+                    label: c.ticker,
+                    weight: c.weight,
+                    riskShare: c.riskShare ?? 0,
+                  }))}
+                  width={size.width}
+                  portfolioVol={d.portfolioVolAnnualised}
+                  selected={selected}
+                  onSelect={toggle}
                 />
+              )}
+            </ChartFrame>
+            {query.data && (
+              <StackLegend
+                holdings={query.data.data.contributions.map((c) => ({
+                  key: c.ticker,
+                  label: c.ticker,
+                  weight: c.weight,
+                  riskShare: c.riskShare ?? 0,
+                }))}
+              />
+            )}
+            <StateView state={state} loading={() => null} empty={() => null} error={() => null}>
+              {(d) => (
+                <Disclosure summary="View as table, and select a holding">
+                  <DataTable
+                    caption="Each holding's share of portfolio risk against its weight. Select a holding to filter the other charts."
+                    rows={d.contributions}
+                    rowKey={(c) => String(c.instrumentId)}
+                    columns={[
+                      {
+                        key: 'ticker',
+                        header: 'Holding',
+                        render: (c) => (
+                          <button
+                            type="button"
+                            className="isa-chip"
+                            aria-pressed={selected === c.ticker}
+                            onClick={() => toggle(c.ticker)}
+                          >
+                            {c.ticker}
+                          </button>
+                        ),
+                      },
+                      { key: 'weight', header: 'Weight', align: 'right', render: (c) => fmtPct(c.weight) },
+                      { key: 'risk', header: 'Risk share', align: 'right', render: (c) => fmtPct(c.riskShare) },
+                      {
+                        key: 'ratio',
+                        header: 'Risk per weight',
+                        align: 'right',
+                        render: (c) =>
+                          c.riskShare === null || !c.weight ? '—' : `${fmtNumber(c.riskShare / c.weight)}×`,
+                      },
+                    ]}
+                  />
+                </Disclosure>
               )}
             </StateView>
           </Card>
@@ -136,14 +188,24 @@ export default function Risk() {
                 </Button>
               </p>
             )}
-            <StateView
-              state={state}
-              loading={() => <Skeleton height="var(--h-row-compact)" />}
-              empty={() => <EmptyState title="No holdings yet" />}
-              error={(m) => <ErrorState message={m} />}
-            >
-              {(d) => <CorrelationTable data={d} selected={selected} />}
-            </StateView>
+            <HeatLegend />
+            <CorrelationCard state={state} selected={selected} />
+          </Card>
+        </CardBoundary>
+      </Section>
+
+      <Section label="The record behind it">
+        <CardBoundary label="Portfolio history">
+          <Card as="section" aria-label="Portfolio history">
+            <HistoryCharts state={state} />
+          </Card>
+        </CardBoundary>
+      </Section>
+
+      <Section label="What a bad month looks like">
+        <CardBoundary label="Return distribution">
+          <Card as="section" aria-label="Return distribution">
+            <DistributionChart state={state} esGbp={es?.gbp ?? null} />
           </Card>
         </CardBoundary>
       </Section>
@@ -152,7 +214,8 @@ export default function Risk() {
         <CardBoundary label="Stress scenarios">
           <Card as="section" aria-label="Stress scenarios">
             <EmptyState title="No stress scenarios defined yet">
-              Scenarios in pounds against today&apos;s value arrive with the charts in Phase 4.
+              Scenarios in pounds against today&apos;s value need you to choose the scenarios first (open question in
+              DECISIONS D-027).
             </EmptyState>
           </Card>
         </CardBoundary>
@@ -166,6 +229,122 @@ function mapState<T, U>(s: DataState<T>, f: (d: T) => U | null): DataState<U> {
   const v = f(s.data);
   return v === null ? { status: 'empty' } : { status: 'ready', data: v };
 }
+
+function CorrelationCard({ state, selected }: { state: DataState<RiskData>; selected: string | undefined }) {
+  return (
+    <StateView
+      state={state}
+      loading={() => <Skeleton height="var(--s-9)" />}
+      empty={() => <EmptyState title="No holdings yet" />}
+      error={(m) => <ErrorState message={m} />}
+    >
+      {(d) => {
+        const ticker = new Map(d.correlation.instruments.map((i) => [i.id, i.ticker]));
+        const pairs = d.correlation.pairs.map((p) => ({
+          a: ticker.get(p.i) ?? String(p.i),
+          b: ticker.get(p.j) ?? String(p.j),
+          rho: p.rho,
+          n: p.n,
+        }));
+        if (pairs.length === 0)
+          return (
+            <EmptyState title="Not enough shared history">
+              A correlation needs at least 200 overlapping trading days.
+            </EmptyState>
+          );
+        const tickers = [...new Set(pairs.flatMap((p) => [p.a, p.b]))];
+        return (
+          <>
+            <ChartFrame
+              state={ready(pairs)}
+              height={heatmapHeight(tickers.length, 560)}
+              table={() => <CorrelationTable data={d} selected={selected} />}
+            >
+              {(rows, size) => (
+                <CorrelationHeatmap
+                  tickers={tickers}
+                  pairs={rows}
+                  width={Math.min(size.width, 560)}
+                  selected={selected}
+                />
+              )}
+            </ChartFrame>
+          </>
+        );
+      }}
+    </StateView>
+  );
+}
+
+const NO_SERIES: RiskData['drawdown']['series'] = [];
+
+/** Today's holdings at today's weights through their history, and how far below its peak that portfolio has been. */
+const HistoryCharts = memo(function HistoryCharts({ state }: { state: DataState<RiskData> }) {
+  const series = state.status === 'ready' ? state.data.drawdown.series : NO_SERIES;
+  const index = useMemo(() => series.map((p) => ({ date: p.date, value: p.index * 100 })), [series]);
+  const under = useMemo(() => series.map((p) => ({ date: p.date, drawdown: p.drawdown })), [series]);
+  const sub = <T,>(rows: T[]): DataState<T[]> =>
+    state.status === 'ready' ? (rows.length > 1 ? ready(rows) : { status: 'empty' }) : state;
+  return (
+    <CrosshairProvider>
+      <span className="micro">Today&apos;s holdings, indexed to 100</span>
+      <LineChart
+        state={sub(index)}
+        height={220}
+        format={(v) => v.toFixed(0)}
+        label="Today's holdings at today's weights, indexed to 100"
+      />
+      <span className="micro">Below the running peak</span>
+      <ChartFrame state={sub(under)} height={140}>
+        {(rows, size) => <UnderwaterChart points={rows} label="Today's holdings through their history" {...size} />}
+      </ChartFrame>
+    </CrosshairProvider>
+  );
+});
+
+const HORIZON = 21;
+
+/** The same overlapping 21-day returns the expected shortfall is computed from, so the chart and the figure agree. */
+const DistributionChart = memo(function DistributionChart({
+  state,
+  esGbp,
+}: {
+  state: DataState<RiskData>;
+  esGbp: number | null;
+}) {
+  const series = state.status === 'ready' ? state.data.drawdown.series : NO_SERIES;
+  const returns = useMemo(
+    () =>
+      series.length > HORIZON * 12
+        ? rollingSums(logReturns(series.map((p) => p.index)), HORIZON).map((r) => Math.exp(r) - 1)
+        : [],
+    [series],
+  );
+  const tail = useMemo(() => (returns.length ? historicalTailRisk(returns, 0.95) : null), [returns]);
+  const s: DataState<number[]> =
+    state.status === 'ready' ? (returns.length ? ready(returns) : { status: 'empty' }) : state;
+  return (
+    <ChartFrame
+      state={s}
+      height={240}
+      emptyTitle="Not enough history"
+      emptyText="A distribution needs about a year of prices."
+      caption={(r) =>
+        `${r.length} overlapping ${HORIZON}-trading-day periods. Bins by the Freedman–Diaconis rule; the dotted curve is a normal distribution with the same mean and spread.`
+      }
+    >
+      {(r, size) => (
+        <ReturnHistogram
+          returns={r}
+          varFraction={tail ? tail.var : null}
+          esLabel={esGbp !== null ? formatGbpSummary(esGbp) : null}
+          horizonDays={HORIZON}
+          {...size}
+        />
+      )}
+    </ChartFrame>
+  );
+});
 
 /** Pairs not involving the selected holding are dimmed, not hidden, so the context stays visible. */
 function CorrelationTable({ data, selected }: { data: RiskData; selected: string | undefined }) {

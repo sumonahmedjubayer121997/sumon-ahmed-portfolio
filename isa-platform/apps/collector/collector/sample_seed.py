@@ -130,6 +130,10 @@ WATCH = SampleInstrument(
 )
 
 
+# Where each synthetic instrument is registered: a global fund in Ireland, a gilt fund and a UK company in Britain.
+DOMICILE = {"SGLB.L": "IE", "SGLT.L": "GB", "SUSA": "US", "SCHP": "NL", "SUKD.L": "GB", "SWAT": "US"}
+
+
 def has_real_data(conn: psycopg.Connection) -> bool:
     row = conn.execute(
         """select exists(select 1 from prices where source <> 'sample')
@@ -166,8 +170,8 @@ def seed(conn: psycopg.Connection, code_version: str, now: datetime | None = Non
                 exchange_calendar=s.calendar,
             )
             conn.execute(
-                "update instruments set sector = %s, theme = %s, is_core = %s where id = %s",
-                (s.sector, s.theme, s.is_core, iid),
+                "update instruments set sector = %s, theme = %s, is_core = %s, domicile = %s where id = %s",
+                (s.sector, s.theme, s.is_core, DOMICILE[s.ticker], iid),
             )
             refs[s.ticker] = (s, InstrumentRef(iid, s.ticker, s.currency, s.calendar))
         conn.execute(

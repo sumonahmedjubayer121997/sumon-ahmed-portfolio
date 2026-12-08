@@ -10,6 +10,9 @@
     "./tokens.css": "./src/styles/tokens.css",
     "./theme.css": "./src/styles/theme.css"
   },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static --quiet"
@@ -19,7 +22,16 @@
     "@fontsource/instrument-serif": "^5.3.1",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@visx/scale": "^4.0.0",
+    "@visx/shape": "^4.0.0",
+    "@visx/axis": "^4.0.0",
+    "@visx/grid": "^4.0.0",
+    "@visx/group": "^4.0.0",
+    "@visx/event": "^4.0.0",
+    "@visx/brush": "^4.0.0",
+    "@visx/curve": "^4.0.0",
+    "d3-array": "^3.2.5"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "^11.0.3",
@@ -30,6 +42,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "storybook": "^11.0.3",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "@types/d3-array": "^3.2.1"
   }
 }

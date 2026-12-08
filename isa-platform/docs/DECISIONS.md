@@ -314,21 +314,63 @@ history.
   `evaluatePolicy` the compute job runs.
 - **Bundle:** 160 KB gzipped initial JavaScript (budget N3: 250 KB); Risk and Holding detail load on demand.
 
+## D-027 · 2026-12-08 · Phase 4 chart decisions
+
+- **One toolkit, our own primitives.** visx draws; `packages/ui/src/charts` composes it into `ChartFrame` (fixed
+  height, the four data states, a generated text label on `role="img"`, the table behind "View as table"),
+  `TimeChart` (measured margins, crosshair, tooltip, keyboard) and the charts built from them. Every chart keeps its
+  Phase 3 table as its accessible equivalent.
+- **Where this departs from the guide's chart specs, and why:**
+  - Tick labels use `--ink-secondary`, not tertiary: tertiary fails 4.5:1 at 11px.
+  - The area under the price line is ink at 5%, not the accent: the accent means focus and selection.
+  - Light `--seq-4` is darkened from `#4d86d6` to `#3a74c6` so white labels on it reach 4.5:1. `tokens.test.ts`
+    now checks every label against the fill it sits on.
+  - The return histogram uses overlapping 21-trading-day returns of today's holdings: the series the expected
+    shortfall is computed from, so the cut line and the headline figure agree.
+  - A holding's drawdown is computed in the browser from the closes shown (a display transform, no new
+    endpoint). The portfolio's comes from the risk endpoint, which now also returns the index it is drawn from.
+  - Exposure: bars by domicile on Allocation, labelled as where each fund is registered, not look-through
+    exposure. The hex cartogram sits beside the bars in Storybook for the "show someone" test; it joins the app
+    only if it reads better.
+  - Deferred: small multiples of every holding and the moving-average scatter. Both need every holding's history
+    at once, which today means one request per holding; they wait for a history endpoint.
+- **Interaction.** Price and drawdown share a crosshair, as do the two history charts on Risk. Arrow keys, Home,
+  End and Escape move along any time chart, announced in a live region. The brush on the holding page zooms; the
+  window is kept in the URL (`from`, `to`), redrawn on the strip when a shared link opens, and reset by a click.
+  Holdings compares up to four holdings indexed to 100 (`compare` in the URL; the other chips are disabled at
+  four). Highlighting a series dims the rest without changing the scale. Drift bars and risk-stack segments
+  cross-filter through `ticker`.
+- **Performance (requirement N4: a filter change re-renders in under 16ms).** Measured from click to DOM
+  commit on the production build: 5ms for a cross-filter on Risk, 15ms median with the CPU slowed 4×; the
+  crosshair on five years of daily prices, 6ms slowed 4×. What it took: LTTB to about one point per pixel for
+  drawing only (tables and maths use every point); memoised scales; a stable data state on Risk with `memo` on
+  the charts that ignore the selection; and disclosures that render nothing until first opened (behind the risk
+  history sat a 2,500-row table, rebuilt on every click: 50ms in development before, 17ms after).
+- **Bundle (N3).** Every screen with a chart loads on demand, and `@isa/ui` declares
+  `sideEffects: ["**/*.css"]` so unused chart code is dropped from the entry: 150 KB gzipped initial JavaScript
+  (202 KB before, with every chart in it), 7 KB CSS, largest on-demand chunk 15 KB. `npm run check:bundle`
+  enforces 250 KB, 30 KB and 100 KB in CI.
+- **Found and fixed while wiring:** a closed disclosure was zero height but still in the tab order (28 hidden tab
+  stops on Risk); it is now inert and hidden, with a test. A quick drag on the brush counted as a click and reset
+  the zoom. A bar label could overflow a short bar; labels now go inside only when they measure as fitting.
+- **Stress scenarios** (the guide's fifth risk item) are not built: they need a choice of scenarios, below.
+
 ## Open questions for Sumon
 
 Needed before the step named. Nothing here should be guessed.
 
-| Question                                                                                                                                                                              | Needed by      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Create the `isa-platform` repository on GitHub (empty) and move this folder there (D-012)                                                                                             | Before Gate 1  |
-| Rewrite "What it is for" and "What it will never do" in your own words                                                                                                                | Any time       |
-| Keep or cut each requirement (README, Cuts)                                                                                                                                           | Any time       |
-| Your policy limits, as percentages: max position at cost, max position after growth, max sector, max satellites in total, max satellite count, minimum position (£), rebalancing band | Before Gate 1  |
-| Target weight for each holding, and which are core and which are satellites                                                                                                           | Before Gate 1  |
-| Confirm the core–satellite semantics (D-016)                                                                                                                                          | Before Gate 1  |
-| Supabase or Neon, then a database URL saved as a secret                                                                                                                               | Before Gate 1  |
-| A read-only Trading 212 API key and secret, saved as secrets (never pasted in chat)                                                                                                   | Before Gate 1  |
-| Price data source (D-011)                                                                                                                                                             | Before Gate 1  |
-| Gate 2: show the Overview to someone new and time the answer to "Is anything wrong here?"                                                                                             | Before Phase 4 |
-| Collect five reference interfaces and rewrite the design brief (D-020)                                                                                                                | Any time       |
-| Confirm Telegram for notifications (D-010)                                                                                                                                            | Step 47        |
+| Question                                                                                                                                                                                                    | Needed by      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Create the `isa-platform` repository on GitHub (empty) and move this folder there (D-012)                                                                                                                   | Before Gate 1  |
+| Rewrite "What it is for" and "What it will never do" in your own words                                                                                                                                      | Any time       |
+| Keep or cut each requirement (README, Cuts)                                                                                                                                                                 | Any time       |
+| Your policy limits, as percentages: max position at cost, max position after growth, max sector, max satellites in total, max satellite count, minimum position (£), rebalancing band                       | Before Gate 1  |
+| Target weight for each holding, and which are core and which are satellites                                                                                                                                 | Before Gate 1  |
+| Confirm the core–satellite semantics (D-016)                                                                                                                                                                | Before Gate 1  |
+| Supabase or Neon, then a database URL saved as a secret                                                                                                                                                     | Before Gate 1  |
+| A read-only Trading 212 API key and secret, saved as secrets (never pasted in chat)                                                                                                                         | Before Gate 1  |
+| Price data source (D-011)                                                                                                                                                                                   | Before Gate 1  |
+| Gate 2: show the Overview to someone new and time the answer to "Is anything wrong here?" (overdue: Phase 4 went ahead without it)                                                                          | Before Phase 5 |
+| Stress scenarios: which ones (for example a 2020-style equity fall, a 2022-style fall in bonds and equities together, a 10% move in sterling), and replayed from history or applied as fixed shocks (D-027) | Any time       |
+| Collect five reference interfaces and rewrite the design brief (D-020)                                                                                                                                      | Any time       |
+| Confirm Telegram for notifications (D-010)                                                                                                                                                                  | Step 47        |

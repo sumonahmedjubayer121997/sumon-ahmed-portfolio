@@ -175,10 +175,12 @@ export interface RiskData {
   drawdown: {
     current: number | null;
     max: number | null;
-    /** Underwater series of the current holdings, held at today's weights. */
-    series: { date: string; drawdown: number }[];
+    /** The current holdings at today's weights back through their history: index level (starts at 1) and drawdown. */
+    series: { date: string; index: number; drawdown: number }[];
   };
-  /** Stress scenarios arrive in Phase 4. */
+  /** 1 / Σw²: how many equal positions the portfolio's concentration amounts to. */
+  effectiveHoldings: number | null;
+  /** Stress scenarios: not yet defined. */
   stress: { name: string; lossGbp: number }[];
 }
 
@@ -215,6 +217,8 @@ export interface AllocationData {
     withinBand: boolean | null;
   }[];
   byTheme: { theme: string; weight: number; target: number | null }[];
+  /** Share of the portfolio by each holding's domicile (where it is listed or registered), not look-through exposure. */
+  byDomicile: { country: string; weight: number }[];
 }
 
 // ---------- /api/watchlist: "Is anything near my maximum buy price?" ----------

@@ -51,6 +51,19 @@ describe.each(['light', 'dark'] as const)('%s theme', (theme) => {
     expect(c(fg, bg)).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
+  it('keeps every chart label readable on the fill it sits on', () => {
+    const strongText = theme === 'light' ? 'on-fill' : 'bg';
+    // Heatmap cells and hex steps: strong ends carry light (or, in dark mode, dark) text; the middle steps carry ink.
+    for (const fill of ['div-neg-2', 'div-pos-2', 'seq-4', 'seq-5'])
+      expect(c(strongText, fill)).toBeGreaterThanOrEqual(TEXT);
+    for (const fill of ['div-neg-1', 'div-mid', 'div-pos-1', 'seq-1', 'seq-2', 'seq-3'])
+      expect(c('ink', fill)).toBeGreaterThanOrEqual(TEXT);
+    // A value printed inside a bar.
+    expect(c('on-fill', 'series-1')).toBeGreaterThanOrEqual(TEXT);
+    // Tooltips: the page background on ink.
+    expect(c('bg', 'ink')).toBeGreaterThanOrEqual(TEXT);
+  });
+
   it('keeps ink-tertiary below text contrast, so it stays decorative (lint forbids it as text colour)', () => {
     expect(c('ink-tertiary', 'surface')).toBeLessThan(TEXT);
   });

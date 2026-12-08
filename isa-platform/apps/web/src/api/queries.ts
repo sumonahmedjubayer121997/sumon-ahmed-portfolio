@@ -14,7 +14,7 @@ import type {
   WatchlistData,
   WatchlistInput,
 } from '@isa/domain';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import { keys } from './keys';
 
@@ -38,6 +38,16 @@ export const useHolding = (ticker: string, range: PriceRange) =>
       api.get<ApiResponse<HoldingDetailData>>(`/api/holdings/${encodeURIComponent(ticker)}?range=${range}`),
     placeholderData: (previous) => previous, // keep the old range on screen while the new one loads
   });
+/** Several holdings at once, for the indexed comparison: the same endpoint and keys as the detail screen. */
+export const useHoldingsCompared = (tickers: readonly string[], range: PriceRange) =>
+  useQueries({
+    queries: tickers.map((ticker) => ({
+      queryKey: keys.holding(ticker, range),
+      queryFn: () =>
+        api.get<ApiResponse<HoldingDetailData>>(`/api/holdings/${encodeURIComponent(ticker)}?range=${range}`),
+    })),
+  });
+
 export const useAllocation = () =>
   useQuery({ queryKey: keys.allocation(), queryFn: () => api.get<ApiResponse<AllocationData>>('/api/allocation') });
 export const useRisk = () =>

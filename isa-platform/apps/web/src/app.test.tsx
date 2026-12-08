@@ -63,6 +63,7 @@ const risk: RiskData = {
     ],
   },
   drawdown: { current: -0.2, max: -0.21, series: [] },
+  effectiveHoldings: 1.7,
   stress: [],
 };
 
@@ -224,9 +225,12 @@ describe('view state lives in the URL', () => {
   it('cross-filters: selecting a holding dims unrelated correlation pairs, and selecting it again clears', async () => {
     handler = (url) => (url === '/api/session' ? { status: 200, body: { authenticated: true } } : ok(risk));
     const router = renderApp('/risk');
+    // The holding buttons and the correlation table sit behind their charts' table views.
+    fireEvent.click(await screen.findByRole('button', { name: 'View as table, and select a holding' }));
     const chip = await screen.findByRole('button', { name: 'GILT' });
     fireEvent.click(chip);
     await waitFor(() => expect(router.state.location.search).toBe('?ticker=GILT'));
+    fireEvent.click(screen.getByRole('button', { name: 'View as table' }));
     const rows = within(screen.getByRole('table', { name: /Correlation of daily returns/ }))
       .getAllByRole('row')
       .slice(1);

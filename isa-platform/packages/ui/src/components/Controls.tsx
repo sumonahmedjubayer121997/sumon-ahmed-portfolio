@@ -69,14 +69,23 @@ export function Tabs({ label, tabs, defaultValue, value, onValueChange }: TabsPr
 export function Chip({
   pressed,
   onPressedChange,
+  disabled = false,
   children,
 }: {
   pressed: boolean;
   onPressedChange: (p: boolean) => void;
+  /** For a choice that is full, such as a fourth series already chosen: shown, but not pressable. */
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="isa-chip" aria-pressed={pressed} onClick={() => onPressedChange(!pressed)}>
+    <button
+      type="button"
+      className="isa-chip"
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={() => onPressedChange(!pressed)}
+    >
       {children}
     </button>
   );

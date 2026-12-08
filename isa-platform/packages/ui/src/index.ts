@@ -18,3 +18,24 @@ export { Shell, Section, Grid, type NavItem, type NavLinkProps, type ShellProps 
 export { TextField, TextArea, SelectField, RadioRow } from './components/Form';
 export { Callout } from './components/Callout';
 export { DataTable, sortRows, type Column, type DataTableProps, type SortDir } from './components/DataTable';
+export { ChartFrame, ChartSvg, type ChartFrameProps } from './charts/ChartFrame';
+export { CrosshairProvider, useCrosshair } from './charts/crosshair';
+export { TimeChart, type TimeChartProps } from './charts/TimeChart';
+export { LineChart, type LinePoint } from './charts/LineChart';
+export { PriceChart, PriceLegend, type PricePoint } from './charts/PriceChart';
+export { UnderwaterChart, type DrawdownPoint } from './charts/UnderwaterChart';
+export { IndexedChart, spreadLabels, type IndexedSeries } from './charts/IndexedChart';
+export { RangeBrush } from './charts/RangeBrush';
+export { DivergingBars, barsHeight, type BarRow } from './charts/DivergingBars';
+export { WeightRiskStack, StackLegend, type StackHolding } from './charts/WeightRiskStack';
+export {
+  CorrelationHeatmap,
+  HeatLegend,
+  heatmapHeight,
+  rhoBin,
+  type CorrelationPair,
+} from './charts/CorrelationHeatmap';
+export { ReturnHistogram } from './charts/ReturnHistogram';
+export { HexCartogram, HEX_GRID, hexHeight, exposureBin } from './charts/HexCartogram';
+export { measureText, marginFor } from './charts/text';
+export { toTime, formatDay, nearestIndex } from './charts/time';

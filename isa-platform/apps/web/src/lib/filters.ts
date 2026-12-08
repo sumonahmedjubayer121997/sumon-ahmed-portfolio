@@ -12,6 +12,19 @@ const Filters = z.object({
   ticker: z.string().min(1).optional().catch(undefined),
   sort: z.string().min(1).optional().catch(undefined),
   dir: z.enum(['asc', 'desc']).optional().catch(undefined),
+  /** A brushed window inside the loaded range (yyyy-mm-dd), so a zoomed view is linkable and survives a reload. */
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .catch(undefined),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .catch(undefined),
+  /** Up to four tickers for the indexed comparison, comma-separated. */
+  compare: z.string().min(1).optional().catch(undefined),
 });
 export type Filters = z.infer<typeof Filters>;
 

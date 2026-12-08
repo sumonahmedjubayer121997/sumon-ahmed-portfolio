@@ -25,3 +25,10 @@ One line per session: what was done, and the single next concrete action.
   URL; forms that validate on blur and save explicitly. Live checks: axe clean on every screen, URL state survives
   a fresh browser, a broken endpoint degrades card by card. 197 TypeScript and 35 Python tests pass.
   **Next:** Gate 2 (a stranger and a stopwatch), then Phase 4 (charts) while waiting on Gate 1's credentials.
+- **2026-12-08** · Phase 4 built (steps 35 to 42), with Gate 2 still not run: chart primitives on visx; price,
+  drawdown, indexed comparison and brush zoom; drift and weight-against-risk bars; clustered correlation heatmap;
+  return distribution; exposure by domicile; all wired into the screens with crosshair, keyboard, URL state and
+  cross-filtering. Found and fixed: hidden tab stops in closed panels, a brush reset on quick drags, a 2,500-row
+  hidden table rebuilt on every click. 5ms filter change, 150 KB initial JavaScript, budget enforced in CI. 209
+  TypeScript and 35 Python tests pass. **Next:** Gate 2, then Phase 5 (tests, security, deployment); Gate 1 still
+  waits on the repository, database, Trading 212 key and price provider.

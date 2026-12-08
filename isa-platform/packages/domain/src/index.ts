@@ -12,4 +12,5 @@ export * from './schedule';
 export * from './journal';
 export * from './ranges';
 export * from './inputs';
+export * from './charts';
 export type * from './api';

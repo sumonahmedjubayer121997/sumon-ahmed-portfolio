@@ -43,18 +43,22 @@ export async function getAllocation(sql: Sql, now: Date, buildVersion: string): 
           instrument_id: string;
           ticker: string;
           theme: string | null;
+          domicile: string | null;
           weight: number;
           target: number | null;
           drift: number | null;
           within_band: boolean | null;
         }[]
       >`
-        select m.instrument_id, i.ticker, i.theme, m.weight::float8 as weight, m.target::float8 as target,
+        select m.instrument_id, i.ticker, i.theme, trim(i.domicile) as domicile, m.weight::float8 as weight, m.target::float8 as target,
                m.drift::float8 as drift, m.within_band
         from metrics_daily m join instruments i on i.id = m.instrument_id
         where m.as_of_date = ${p.asOfDate}
         order by abs(coalesce(m.drift, 0)) desc, i.ticker`
     : [];
+  const domiciles = new Map<string, number>();
+  for (const r of rows)
+    domiciles.set(r.domicile ?? 'Unknown', (domiciles.get(r.domicile ?? 'Unknown') ?? 0) + r.weight);
   const themes = new Map<string, { weight: number; target: number | null }>();
   for (const r of rows) {
     const key = r.theme ?? 'Unassigned';
@@ -102,6 +106,7 @@ export async function getAllocation(sql: Sql, now: Date, buildVersion: string): 
         withinBand: r.within_band,
       })),
       byTheme: [...themes].map(([theme, t]) => ({ theme, ...t })).sort((a, b) => b.weight - a.weight),
+      byDomicile: [...domiciles].map(([country, weight]) => ({ country, weight })).sort((a, b) => b.weight - a.weight),
     },
     meta: buildMeta(p, now, buildVersion, rows.length === 0),
   };
