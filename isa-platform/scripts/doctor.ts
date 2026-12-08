@@ -16,9 +16,19 @@ const bad = (msg: string, fix: string) => {
 
 console.log('ISA platform: checking your setup\n');
 
-const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
-if (major > 22 || (major === 22 && minor >= 9)) ok(`Node ${process.versions.node}`);
-else bad(`Node ${process.versions.node} is too old`, 'Install Node 22.9 or newer from https://nodejs.org');
+// The strictest engine among the dependencies (react-router, jsdom): 22.22.2+, 24.15+ or 26+.
+const [major = 0, minor = 0, patch = 0] = process.versions.node.split('.').map(Number);
+const nodeOk =
+  major >= 26 ||
+  (major === 24 && minor >= 15) ||
+  major === 25 ||
+  (major === 22 && (minor > 22 || (minor === 22 && patch >= 2)));
+if (nodeOk) ok(`Node ${process.versions.node}`);
+else
+  bad(
+    `Node ${process.versions.node} is too old (needs 22.22.2+, or 24.15+)`,
+    'Upgrade Node. With nvm: nvm install 24 && nvm use 24   (or download the LTS from https://nodejs.org)',
+  );
 
 const envPath = `${root}.env`;
 if (existsSync(envPath)) ok(`Found ${envPath}`);
