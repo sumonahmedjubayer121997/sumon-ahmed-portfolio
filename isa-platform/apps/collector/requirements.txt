@@ -8,6 +8,7 @@ certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
+    #   sentry-sdk
 exchange-calendars==4.13.4
     # via isa-collector (pyproject.toml)
 h11==0.16.0
@@ -42,6 +43,8 @@ python-dateutil==4.0.0
     # via
     #   exchange-calendars
     #   pandas
+sentry-sdk==2.77.0
+    # via isa-collector (pyproject.toml)
 toolz==1.2.0
     # via exchange-calendars
 typing-extensions==4.16.0
@@ -57,3 +60,5 @@ tzdata==2026.6
     # via
     #   exchange-calendars
     #   python-dateutil
+urllib3==2.8.0
+    # via sentry-sdk

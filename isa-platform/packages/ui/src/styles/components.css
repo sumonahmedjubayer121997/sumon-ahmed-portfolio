@@ -611,6 +611,13 @@
   color: var(--ink);
   font-size: var(--size-body);
 }
+/* Fields show focus however it arrived. Chrome's date field takes focus in its day, month and year segments,
+   where :focus-visible never matches, so it had no ring at all (found by the keyboard audit, step 44). */
+.isa-input:focus,
+.isa-input:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .isa-input--area {
   min-height: calc(var(--h-target) * 2);
   resize: vertical;

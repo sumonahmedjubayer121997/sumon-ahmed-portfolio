@@ -9,6 +9,7 @@ with one price failure out of five reads 9 ok, 1 failed. Any failure marks the r
 from __future__ import annotations
 
 import sys
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -20,6 +21,7 @@ from .calendar import last_completed_session, symbol_and_calendar
 from .config import ConfigError, Settings, load_settings
 from .fx import FrankfurterFx, FxProvider, fx_table
 from .http import UpstreamError
+from .monitoring import init_error_tracking, log, report
 from .prices import PriceProvider, ProviderNotConfigured, get_price_provider
 from .t212 import CASH, INSTRUMENTS, POSITIONS, T212Client, auth_header
 
@@ -117,29 +119,42 @@ def collect(
 
 
 def main() -> int:
+    """One JSON log line per event (guide chapter 32); ingest_runs holds the durable summary."""
     try:
         settings = load_settings()
         settings.require_broker()
     except ConfigError as exc:
-        print(exc, file=sys.stderr)
+        log("collect.config_error", error=str(exc))
         return 2
     assert settings.t212_api_key is not None
+    init_error_tracking(settings.sentry_dsn, settings.secrets, settings.code_version)
+    started = time.monotonic()
+    log("collect.start", code_version=settings.code_version)
     broker = T212Client(settings.t212_api_key, settings.t212_api_secret, settings.t212_env)
     with db.connect(settings.database_url) as conn:
         try:
             run = collect(conn, settings, broker, FrankfurterFx())
         except Exception as exc:  # already recorded in ingest_runs; say so and fail the job
-            print(
-                f"collect failed: {db.scrub(str(exc), [settings.t212_api_key, settings.t212_api_secret])}",
-                file=sys.stderr,
-            )
+            log("collect.failed", error=db.scrub(str(exc), settings.secrets), ms=_ms(started))
+            report(exc)
             return 1
         finally:
             broker.close()
-    print(f"collect run {run.id}: {run.rows_written} rows, {run.symbols_ok} ok, {run.symbols_failed} failed")
     for f in run.failures:
-        print(f"  {f}", file=sys.stderr)
+        log("collect.symbol_failed", detail=db.scrub(f, settings.secrets))
+    log(
+        "collect.done",
+        run_id=run.id,
+        rows=run.rows_written,
+        symbols_ok=run.symbols_ok,
+        symbols_failed=run.symbols_failed,
+        ms=_ms(started),
+    )
     return 1 if run.symbols_failed else 0
+
+
+def _ms(started: float) -> int:
+    return round((time.monotonic() - started) * 1000)
 
 
 if __name__ == "__main__":

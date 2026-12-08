@@ -8,6 +8,7 @@ dependencies = [
   "pydantic>=2.10",
   "psycopg[binary]>=3.2",
   "exchange_calendars>=4.6",
+  "sentry-sdk>=2.20,<3",  # 3.x moved the privacy options this code sets; move deliberately
 ]
 
 [project.optional-dependencies]

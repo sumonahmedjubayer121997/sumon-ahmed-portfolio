@@ -1,5 +1,5 @@
 import { Card, Shell, Skeleton, type NavItem } from '@isa/ui';
-import { Suspense } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useSession } from '../api/queries';
 import { SignIn } from '../screens/SignIn';
@@ -29,9 +29,34 @@ function ScreenSkeleton() {
   );
 }
 
+/** The screen's name, for the document title. */
+export function screenName(pathname: string): string {
+  if (pathname.startsWith('/holdings/')) return decodeURIComponent(pathname.split('/')[2] ?? 'Holding');
+  return NAV.find((n) => n.href === pathname)?.label ?? 'Not found';
+}
+
+/**
+ * On moving to another screen: name it in the document title, and move focus to the content, top of the page.
+ * Without this, focus stays on the link just followed and a screen reader announces nothing (found by the
+ * keyboard audit, step 44). A change of filters is not a new screen and leaves focus where it is.
+ */
+function useScreenChange(pathname: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    document.title = `${screenName(pathname)} · ISA`;
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }, [pathname]);
+}
+
 /** Skip link, navigation (bottom tab bar on phones, sidebar on desktop), stale banner, then the screen. */
 export function AppShell() {
   const { pathname } = useLocation();
+  useScreenChange(pathname);
   const session = useSession();
   if (session.isPending) return <ScreenSkeleton />;
   if (!session.data?.authenticated) return <SignIn />;

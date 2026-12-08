@@ -21,6 +21,16 @@ class Settings:
     price_provider: str | None
     code_version: str
     capture_raw: bool
+    # Error tracking, off unless set (guide chapter 32).
+    sentry_dsn: str | None = None
+    # Notifications (D-010): both or neither. Off until set; the outbox keeps every alert meanwhile.
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+
+    @property
+    def secrets(self) -> list[str]:
+        """Every credential this process holds, for scrubbing from logs, errors and reports."""
+        return [s for s in (self.t212_api_key, self.t212_api_secret, self.telegram_bot_token, self.sentry_dsn) if s]
 
     def require_broker(self) -> None:
         if not self.t212_api_key:
@@ -78,4 +88,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         code_version=e.get("CODE_VERSION") or _code_version(),
         # Keep raw payloads for the first months: the only accurate record of what a beta API sent.
         capture_raw=e.get("CAPTURE_RAW_PAYLOADS", "1") == "1",
+        sentry_dsn=e.get("SENTRY_DSN"),
+        telegram_bot_token=e.get("TELEGRAM_BOT_TOKEN"),
+        telegram_chat_id=e.get("TELEGRAM_CHAT_ID"),
     )

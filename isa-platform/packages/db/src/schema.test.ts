@@ -32,11 +32,16 @@ describe.skipIf(!hasTestDatabase)('schema (real Postgres)', () => {
     it('rolls back and re-applies cleanly', async () => {
       const scratch = await createTestDatabase();
       try {
+        expect(await migrateDown(scratch.sql)).toBe('0003_hardening');
         expect(await migrateDown(scratch.sql)).toBe('0002_journal_reconsideration');
         expect(await migrateDown(scratch.sql)).toBe('0001_initial');
         const [t] = await scratch.sql`select to_regclass('public.prices') as t`;
         expect(t!.t).toBeNull();
-        expect(await migrateUp(scratch.sql)).toEqual(['0001_initial', '0002_journal_reconsideration']);
+        expect(await migrateUp(scratch.sql)).toEqual([
+          '0001_initial',
+          '0002_journal_reconsideration',
+          '0003_hardening',
+        ]);
       } finally {
         await scratch.drop();
       }
@@ -77,6 +82,27 @@ describe.skipIf(!hasTestDatabase)('schema (real Postgres)', () => {
         values (${id}, '2026-12-07', 9512.5, 'GBX', 0.01, 'test')`;
       const [p] = await db.sql<{ close_gbp: string }[]>`select close_gbp from prices where instrument_id = ${id}`;
       expect(p!.close_gbp).toBe('95.125000');
+    });
+
+    // Postgres orders NaN above every number, so `close_native > 0` alone accepted it (found in step 45).
+    it('rejects NaN in any numeric column, which a positive check alone lets through', async () => {
+      const id = await instrument('NANP', 'GBP');
+      await expect(
+        db.sql`insert into prices (instrument_id, trade_date, close_native, currency, fx_rate_to_gbp, source)
+               values (${id}, '2026-12-07', 'NaN', 'GBP', 1, 'test')`,
+      ).rejects.toThrow(/prices_close_native_not_nan/);
+      await expect(
+        db.sql`insert into position_snapshots (captured_at, instrument_id, quantity, avg_price, current_price, currency, fx_rate_to_gbp)
+               values (now(), ${id}, 1, 1, 1, 'GBP', 'NaN')`,
+      ).rejects.toThrow(/not_nan/);
+      const [row] = await db.sql<{ open: string }[]>`
+        select count(*) as open from information_schema.columns c
+        where c.table_schema = 'public' and c.data_type = 'numeric' and c.is_generated = 'NEVER'
+          and c.table_name not like 'pg_%'
+          and not exists (
+            select 1 from pg_constraint k join pg_class r on r.oid = k.conrelid
+            where r.relname = c.table_name and k.conname = c.table_name || '_' || c.column_name || '_not_nan')`;
+      expect(Number(row!.open), 'numeric columns without a NaN check').toBe(0);
     });
 
     it('rejects a policy limit written as a whole percent', async () => {

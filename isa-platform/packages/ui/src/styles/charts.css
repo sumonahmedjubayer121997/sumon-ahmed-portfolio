@@ -258,8 +258,13 @@
   fill: var(--div-pos-2);
   background: var(--div-pos-2);
 }
+/* No figure: a pair without enough history, or undefined because one holding never moved. Dashed, so it never
+   reads as the neutral "−0.2 to 0.2" step it sits beside. */
 .isa-heat--none {
-  fill: var(--surface-sunken);
+  fill: var(--surface);
+  stroke: var(--ink-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
 }
 .isa-heat__ring {
   fill: none;

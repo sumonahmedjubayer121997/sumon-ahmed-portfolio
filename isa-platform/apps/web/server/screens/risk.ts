@@ -28,9 +28,16 @@ export async function getRisk(sql: Sql, now: Date, buildVersion: string): Promis
   const held = contributions.map((c) => c.instrumentId);
   const pairs = held.length
     ? (
-        await sql<{ i: string; j: string; rho: number; n: string }[]>`
+        await sql<{ i: string; j: string; rho: number | null; n: string }[]>`
           select i, j, rho, n from correlation_250d where i in ${sql(held)} and j in ${sql(held)} order by i, j`
-      ).map((r) => ({ i: Number(r.i), j: Number(r.j), rho: r.rho, n: Number(r.n) }))
+      ).map((r) => ({
+        i: Number(r.i),
+        j: Number(r.j),
+        // Postgres's corr() is null for a series that never moves; keep that, never coerce it to a number.
+        // Rounding can land a hair outside [−1, 1]; the invariant holds at the boundary of the API.
+        rho: r.rho === null ? null : Math.max(-1, Math.min(1, r.rho)),
+        n: Number(r.n),
+      }))
     : [];
 
   const series = await sql<{ date: string; index: number; drawdown: number }[]>`

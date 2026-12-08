@@ -1,6 +1,7 @@
 import { json, NO_STORE, apiError, HttpError } from './http';
 import { route } from './route';
 import { checkPassword, clearSessionCookie, createSessionCookie, isAuthenticated } from './session';
+import { clientKey, MAX_FAILURES, recentFailures, recordAttempt, WINDOW_MINUTES } from './throttle';
 import { getAllocation } from './screens/allocation';
 import { getHoldingDetail, parseRange } from './screens/holdingDetail';
 import { getHoldings } from './screens/holdings';
@@ -92,7 +93,7 @@ export const holdingDetail = route(async (req, ctx) => {
 
 /**
  * POST { password } signs in and sets the session cookie; DELETE signs out; GET reports whether signed in.
- * The only endpoint that does not require a session, and the only one that touches no data.
+ * The only endpoint that does not require a session. It reads no portfolio data; it counts failed sign-ins.
  */
 export const session = route(
   async (req, ctx) => {
@@ -114,8 +115,15 @@ export const session = route(
       return apiError('BAD_REQUEST', 'Send JSON: { "password": "..." }');
     }
     const password = typeof body === 'object' && body !== null ? (body as { password?: unknown }).password : undefined;
-    if (!checkPassword(password, ctx.env.APP_PASSWORD)) {
-      // A fixed delay makes guessing slow without any state to store.
+    const client = clientKey(req);
+    const failures = await recentFailures(ctx.sql, client, ctx.now());
+    if (failures !== null && failures >= MAX_FAILURES) {
+      return apiError('RATE_LIMITED', `Too many wrong passwords. Wait ${WINDOW_MINUTES} minutes, then try again.`);
+    }
+    const ok = checkPassword(password, ctx.env.APP_PASSWORD);
+    await recordAttempt(ctx.sql, client, ok, ctx.now());
+    if (!ok) {
+      // Also a fixed delay, which still applies when the database cannot count.
       await new Promise((r) => setTimeout(r, 400));
       return apiError('UNAUTHORISED', 'Wrong password.');
     }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CorrelationHeatmap } from './charts/CorrelationHeatmap';
 import { Disclosure } from './components/Disclosure';
 import { DeltaPill, directionOf } from './components/Pill';
 import { StatTile } from './components/StatTile';
@@ -68,6 +69,28 @@ describe('Disclosure', () => {
     expect(inside.closest('[inert]')).toBeNull();
     fireEvent.click(trigger);
     expect(inside.closest('[inert]')).not.toBeNull();
+  });
+});
+
+describe('CorrelationHeatmap', () => {
+  // Found in step 43: a holding that never moves has an undefined correlation, which arrived as null and
+  // crashed the card at rho.toFixed(). It must draw as a dash and say why.
+  it('draws an undefined pair as a dash and says so in its label', () => {
+    render(
+      <CorrelationHeatmap
+        tickers={['A', 'B', 'MMF']}
+        pairs={[
+          { a: 'A', b: 'B', rho: 0.5, n: 250 },
+          { a: 'A', b: 'MMF', rho: null, n: 250 },
+          { a: 'B', b: 'MMF', rho: null, n: 250 },
+        ]}
+        width={400}
+      />,
+    );
+    const img = screen.getByRole('img');
+    expect(img.getAttribute('aria-label')).toMatch(/strongest pair is A and B at 0\.50/);
+    expect(img.getAttribute('aria-label')).toMatch(/2 pairs are undefined/);
+    expect(screen.getAllByText('—')).toHaveLength(2);
   });
 });
 

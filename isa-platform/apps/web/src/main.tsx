@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { ApiRequestError } from './api/client';
 import { keys } from './api/keys';
+import { startErrorTracking } from './lib/monitoring';
 import { createRouter } from './router';
 import './index.css';
 
@@ -25,6 +26,9 @@ const queryClient: QueryClient = new QueryClient({
     },
   },
 });
+
+// Off unless a DSN is configured; loaded separately so the first download never pays for it.
+void startErrorTracking(import.meta.env.VITE_SENTRY_DSN as string | undefined);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root is missing from index.html');

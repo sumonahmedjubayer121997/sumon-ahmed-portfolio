@@ -1,0 +1,70 @@
+# Weekly backup, proved by restoring it (guide chapter 30). Managed Postgres keeps its own backups too; confirm
+# their retention in the provider's settings rather than assuming it. This one is yours, and it is tested every
+# time: the dump is restored into a throwaway Postgres and queried before it is kept.
+#
+# Inactive while isa-platform lives inside the portfolio repository (GitHub only reads workflows at a repository's
+# root). Needs the secrets DATABASE_URL and BACKUP_PASSPHRASE. Restore one by hand with:
+#   gpg --decrypt isa-....dump.gpg > isa.dump && SCRATCH_DATABASE_URL=... npm run db:restore-check -- isa.dump
+name: Backup
+
+on:
+  schedule:
+    - cron: '23 3 * * 0' # Sundays, 03:23 UTC: no collection runs at weekends
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      scratch:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: scratch
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SCRATCH_DATABASE_URL: postgres://postgres:scratch@localhost:5433/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # pg_dump must be at least the server's major version; the runner's own client may be older.
+      - name: Install the Postgres 17 client tools
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: npm run db:backup
+      - name: Prove it restores (into the throwaway Postgres, then query it)
+        run: npm run db:restore-check -- backups/*.dump
+      # Holdings data: encrypted before it leaves the runner. Without the passphrase the artifact is noise.
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$BACKUP_PASSPHRASE" || { echo "BACKUP_PASSPHRASE is not set"; exit 1; }
+          for f in backups/*.dump; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+              --symmetric --cipher-algo AES256 --output "$f.gpg" "$f"
+            rm "$f"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_id }}
+          path: backups/*.gpg
+          retention-days: 90

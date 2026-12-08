@@ -1,0 +1,35 @@
+# The monthly integrity check (guide chapter 30): sample rows beside real ones, runs that never finished, the
+# broker's total against ours, shares that do not sum to one, gaps, and jumps that look like unadjusted splits.
+# Anything found becomes an alert, which the notifier sends. A failed check also turns this job red.
+#
+# Inactive while isa-platform lives inside the portfolio repository. Needs the secret DATABASE_URL, and
+# TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID for the message.
+name: Integrity
+
+on:
+  schedule:
+    - cron: '47 5 1 * *' # the 1st of each month, 05:47 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run integrity -- --alert
+      - name: Send what it found
+        if: success() || failure()
+        run: npm run notify

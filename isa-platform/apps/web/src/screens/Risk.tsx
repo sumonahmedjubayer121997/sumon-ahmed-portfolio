@@ -351,7 +351,8 @@ function CorrelationTable({ data, selected }: { data: RiskData; selected: string
   const ticker = new Map(data.correlation.instruments.map((i) => [i.id, i.ticker]));
   const rows = [...data.correlation.pairs]
     .map((p) => ({ ...p, a: ticker.get(p.i) ?? String(p.i), b: ticker.get(p.j) ?? String(p.j) }))
-    .sort((x, y) => Math.abs(y.rho) - Math.abs(x.rho));
+    // Strongest first; undefined pairs (a holding that never moved) last.
+    .sort((x, y) => (y.rho === null ? -1 : Math.abs(y.rho)) - (x.rho === null ? -1 : Math.abs(x.rho)));
   if (rows.length === 0)
     return (
       <EmptyState title="Not enough shared history">
@@ -381,7 +382,13 @@ function CorrelationTable({ data, selected }: { data: RiskData; selected: string
                 <td>
                   {r.a} · {r.b}
                 </td>
-                <td className="is-num">{fmtNumber(r.rho)}</td>
+                <td className="is-num">
+                  {r.rho === null ? (
+                    <abbr title="Undefined: one of the two did not move in this window">—</abbr>
+                  ) : (
+                    fmtNumber(r.rho)
+                  )}
+                </td>
                 <td className="is-num">{r.n}</td>
               </tr>
             );

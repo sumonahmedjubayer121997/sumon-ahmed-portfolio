@@ -1,5 +1,6 @@
 import { Card, ErrorState } from '@isa/ui';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportError } from '../lib/monitoring';
 
 interface Props {
   /** The card's label, so the failure names which panel broke. */
@@ -21,6 +22,7 @@ export class CardBoundary extends Component<Props, { error: Error | null }> {
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[${this.props.label}] failed to render`, error, info.componentStack);
+    reportError(error, this.props.label);
   }
 
   override render() {

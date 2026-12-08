@@ -34,6 +34,7 @@ export type ApiErrorCode =
   | 'UNAUTHORISED'
   | 'BAD_REQUEST'
   | 'METHOD_NOT_ALLOWED'
+  | 'RATE_LIMITED'
   | 'INTERNAL';
 
 export interface ApiError {
@@ -170,7 +171,11 @@ export interface RiskData {
   correlation: {
     instruments: { id: number; ticker: string }[];
     /** Only pairs with at least 200 overlapping daily returns; fewer is noise and is not shown. */
-    pairs: { i: number; j: number; rho: number; n: number }[];
+    /**
+     * rho is null when the correlation is undefined: one of the pair did not move at all in the window (a
+     * stable-NAV money-market fund, a suspended share), so its variance is zero and the ratio is 0/0.
+     */
+    pairs: { i: number; j: number; rho: number | null; n: number }[];
   };
   drawdown: {
     current: number | null;

@@ -21,3 +21,10 @@ apps/collector/captures/
 
 # Storybook build output
 packages/ui/storybook-static/
+
+# Playwright output (baselines live in tests/visual/__screenshots__)
+test-results/
+playwright-report/
+
+# Database dumps from npm run db:backup: holdings data, never committed
+backups/

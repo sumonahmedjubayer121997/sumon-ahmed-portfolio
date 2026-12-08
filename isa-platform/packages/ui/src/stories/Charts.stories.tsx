@@ -204,6 +204,24 @@ export const CorrelationClustered: StoryObj = {
   ),
 };
 
+/** A stable-NAV money-market fund never moves, so its correlation with anything is undefined (0/0). */
+const withCash = [
+  { a: 'SGLB.L', b: 'SUSA', rho: 0.71, n: 250 },
+  { a: 'SGLB.L', b: 'MMF', rho: null, n: 250 },
+  { a: 'SUSA', b: 'MMF', rho: null, n: 250 },
+];
+export const CorrelationWithUndefinedPair: StoryObj = {
+  render: () => (
+    <Card>
+      <span className="micro">Correlation of daily returns · one holding never moved</span>
+      <HeatLegend />
+      <ChartFrame state={ready(withCash)} height={140}>
+        {(d, s) => <CorrelationHeatmap tickers={['SGLB.L', 'SUSA', 'MMF']} pairs={d} width={s.width} />}
+      </ChartFrame>
+    </Card>
+  ),
+};
+
 const returns = Array.from({ length: 2400 }, (_, i) => {
   const u = Math.sin(i * 12.9898) * 43758.5453;
   const r = (u - Math.floor(u) - 0.5) * 0.12;

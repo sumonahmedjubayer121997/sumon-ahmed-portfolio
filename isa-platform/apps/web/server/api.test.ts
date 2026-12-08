@@ -95,6 +95,45 @@ describe('API without a database', () => {
 });
 
 describe.skipIf(!hasTestDatabase)('API (real Postgres)', () => {
+  describe('sign-in throttling', () => {
+    let db: TestDatabase;
+    beforeAll(async () => {
+      db = await createTestDatabase();
+    });
+    afterAll(() => db?.drop());
+    const post = (password: string, ip: string) =>
+      endpoints.session(
+        new Request('http://localhost/api/session', {
+          method: 'POST',
+          headers: { 'x-real-ip': ip },
+          body: JSON.stringify({ password }),
+        }),
+        ctxFor(db.sql),
+      );
+
+    it('after ten wrong passwords from one client, refuses even the right one for fifteen minutes', async () => {
+      const wrong = await Promise.all(Array.from({ length: 10 }, () => post('guess-guess-guess', '203.0.113.7')));
+      expect(wrong.every((r) => r.status === 401)).toBe(true);
+      const locked = await post(env.APP_PASSWORD, '203.0.113.7');
+      expect(locked.status).toBe(429);
+      expect((await body<ApiError>(locked)).error.code).toBe('RATE_LIMITED');
+      // Another client is unaffected, and nothing about the address is stored in the clear.
+      expect((await post(env.APP_PASSWORD, '198.51.100.2')).status).toBe(204);
+      const stored = await db.sql<{ client: string }[]>`select distinct client from sign_in_attempts`;
+      expect(stored.map((r) => r.client).join()).not.toContain('203.0.113.7');
+      // Fifteen minutes later the client may try again.
+      const later = await endpoints.session(
+        new Request('http://localhost/api/session', {
+          method: 'POST',
+          headers: { 'x-real-ip': '203.0.113.7' },
+          body: JSON.stringify({ password: env.APP_PASSWORD }),
+        }),
+        ctxFor(db.sql, new Date(FRESH.getTime() + 16 * 60_000)),
+      );
+      expect(later.status).toBe(204);
+    });
+  });
+
   describe('with an empty database', () => {
     let db: TestDatabase;
     beforeAll(async () => {
@@ -232,7 +271,7 @@ describe.skipIf(!hasTestDatabase)('API (real Postgres)', () => {
       expect(data.contributions.reduce((s, c) => s + (c.riskShare ?? 0), 0)).toBeCloseTo(1, 5);
       expect(data.expectedShortfall.gbp).toBeGreaterThan(0);
       expect(data.drawdown.series).toHaveLength(300);
-      for (const p of data.correlation.pairs) expect(Math.abs(p.rho)).toBeLessThanOrEqual(1);
+      for (const p of data.correlation.pairs) expect(Math.abs(p.rho!)).toBeLessThanOrEqual(1);
     });
 
     it('allocation: drift by instrument and by theme', async () => {

@@ -194,7 +194,7 @@ function ValueTile({ query }: { query: ReturnType<typeof useOverview> }) {
 
 function HoldingsList({ state }: { state: ReturnType<typeof toState<OverviewData, OverviewData['holdings']>> }) {
   return (
-    <Card as="section" aria-label="Holdings">
+    <Card as="section" aria-label="Holdings by value, with the last 30 days">
       <StateView
         state={state}
         loading={() => (

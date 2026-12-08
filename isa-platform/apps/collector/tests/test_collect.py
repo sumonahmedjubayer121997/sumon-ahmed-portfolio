@@ -11,6 +11,7 @@ import pytest
 
 from collector.collect import collect
 from collector.config import load_settings
+from collector.http import UpstreamError
 from collector.prices import ProviderNotConfigured, SampleProvider
 from collector.sample_seed import seed
 from collector.t212 import T212Client
@@ -150,3 +151,38 @@ def test_sample_seed_labels_everything_and_refuses_real_data(conn):
     conn.execute("update prices set source = 'real-provider' where ctid in (select ctid from prices limit 1)")
     with pytest.raises(RuntimeError, match="holds real data"):
         seed(conn, "test", now=NOW, years=2)
+
+
+class FailsFor(SampleProvider):
+    """The sample provider, except one ticker's request fails as an upstream outage would."""
+
+    def __init__(self, ticker: str):
+        super().__init__()
+        self.ticker = ticker
+
+    def daily_closes(self, instrument, start, end):
+        if instrument.ticker == self.ticker:
+            raise UpstreamError(f"prices for {instrument.ticker}: 503 service unavailable")
+        return super().daily_closes(instrument, start, end)
+
+
+def test_a_partial_failure_writes_the_good_symbols_and_counts_the_bad_one(conn):
+    run = collect(conn, settings(), broker(), FlatFx(), price_provider=lambda: FailsFor("AAPL"), now=NOW)
+    status, _, ok, failed, error = last_run(conn)
+    assert status == "failed"  # any failure marks the run, so it can notify
+    assert (ok, failed) == (3, 1)  # two snapshots and VUSA's prices ok; AAPL's prices failed
+    assert "AAPL" in error and "503" in error
+    priced = {
+        r[0]
+        for r in conn.execute("select distinct i.ticker from prices p join instruments i on i.id = p.instrument_id")
+    }
+    assert priced == {"VUSA.L"}
+    assert run.symbols_failed == 1
+
+
+def test_an_unexpected_extra_field_is_ignored_silently(conn):
+    with_extra = [{**p, "someNewField": {"nested": [1, 2]}, "ppl": 12.5} for p in POSITIONS]
+    collect(conn, settings(), broker(positions=with_extra), FlatFx(), price_provider=lambda: SampleProvider(), now=NOW)
+    status, *_ = last_run(conn)
+    assert status == "ok"
+    assert counts(conn)["position_snapshots"] == 2

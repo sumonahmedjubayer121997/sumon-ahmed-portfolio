@@ -7,7 +7,8 @@ import { marginFor } from './text';
 export interface CorrelationPair {
   a: string;
   b: string;
-  rho: number;
+  /** Null when undefined: one of the two did not move in the window, so the ratio is 0/0. */
+  rho: number | null;
   n: number;
 }
 
@@ -52,13 +53,17 @@ export function CorrelationHeatmap({
   const top = 4;
   const height = top + (n - 1) * cell + 24;
   const showValues = n <= 12;
-  const strongest = pairs.reduce<CorrelationPair | null>(
-    (m, p) => (!m || Math.abs(p.rho) > Math.abs(m.rho) ? p : m),
+  const strongest = pairs.reduce<(CorrelationPair & { rho: number }) | null>(
+    (m, p) => (p.rho !== null && (!m || Math.abs(p.rho) > Math.abs(m.rho)) ? { ...p, rho: p.rho } : m),
     null,
   );
+  const undefinedCount = pairs.filter((p) => p.rho === null).length;
   const label =
     `Correlation of daily returns between ${n} holdings, ordered so that similar holdings sit together.` +
-    (strongest ? ` The strongest pair is ${strongest.a} and ${strongest.b} at ${strongest.rho.toFixed(2)}.` : '');
+    (strongest ? ` The strongest pair is ${strongest.a} and ${strongest.b} at ${strongest.rho.toFixed(2)}.` : '') +
+    (undefinedCount
+      ? ` ${undefinedCount} pair${undefinedCount === 1 ? ' is' : 's are'} undefined because a holding did not move.`
+      : '');
   const hp = hover ? lookup.get(`${order[hover.r]}|${order[hover.c]}`) : undefined;
 
   return (
@@ -86,7 +91,9 @@ export function CorrelationHeatmap({
                 return (
                   <g key={colT} onPointerEnter={() => setHover({ r, c })} className={dim ? 'is-dim' : undefined}>
                     <rect
-                      className={p ? `isa-heat isa-heat--${rhoBin(p.rho)}` : 'isa-heat isa-heat--none'}
+                      className={
+                        p && p.rho !== null ? `isa-heat isa-heat--${rhoBin(p.rho)}` : 'isa-heat isa-heat--none'
+                      }
                       x={x + 1}
                       y={y + 1}
                       width={cell - 2}
@@ -98,13 +105,13 @@ export function CorrelationHeatmap({
                     )}
                     {showValues && p && cell >= 30 && (
                       <text
-                        className={`isa-heat__value isa-heat__value--${rhoBin(p.rho)}`}
+                        className={`isa-heat__value isa-heat__value--${p.rho === null ? 2 : rhoBin(p.rho)}`}
                         x={x + cell / 2}
                         y={y + cell / 2}
                         dy="0.33em"
                         textAnchor="middle"
                       >
-                        {p.rho.toFixed(2)}
+                        {p.rho === null ? '—' : p.rho.toFixed(2)}
                       </text>
                     )}
                   </g>
@@ -130,8 +137,14 @@ export function CorrelationHeatmap({
           <span className="card-title">
             {hp.a} · {hp.b}
           </span>
-          <strong className="figure">{hp.rho.toFixed(2)}</strong>
-          <span className="caption">from {hp.n} days of overlapping returns</span>
+          {hp.rho === null ? (
+            <span className="caption">Undefined: one of the two did not move in this window.</span>
+          ) : (
+            <>
+              <strong className="figure">{hp.rho.toFixed(2)}</strong>
+              <span className="caption">from {hp.n} days of overlapping returns</span>
+            </>
+          )}
         </ChartTooltip>
       )}
     </>
