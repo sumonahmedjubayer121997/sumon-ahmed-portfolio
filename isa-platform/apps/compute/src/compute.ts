@@ -317,7 +317,9 @@ export async function computeAll(sql: Sql, { codeVersion }: ComputeOptions): Pro
     }
   });
 
-  await sql`refresh materialized view correlation_250d`;
+  // Concurrently: the risk screen keeps reading the previous matrix while the new one is built, instead of waiting
+  // on a lock (guide chapter 35). Needs the unique index on (i, j), which migration 0001 creates.
+  await sql`refresh materialized view concurrently correlation_250d`;
 
   return { status: 'computed', asOfDate, holdings: holdings.length, breaches: breaches.length, newAlerts, rowsWritten };
 }

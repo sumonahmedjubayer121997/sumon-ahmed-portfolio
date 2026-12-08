@@ -2,8 +2,8 @@
 # their retention in the provider's settings rather than assuming it. This one is yours, and it is tested every
 # time: the dump is restored into a throwaway Postgres and queried before it is kept.
 #
-# Inactive while isa-platform lives inside the portfolio repository (GitHub only reads workflows at a repository's
-# root). Needs the secrets DATABASE_URL and BACKUP_PASSPHRASE. Restore one by hand with:
+# Runs only when the repository variable ISA_LIVE is true. Needs the secrets DATABASE_URL and BACKUP_PASSPHRASE.
+# Restore one by hand with:
 #   gpg --decrypt isa-....dump.gpg > isa.dump && SCRATCH_DATABASE_URL=... npm run db:restore-check -- isa.dump
 name: Backup
 
@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   backup:
+    # Waits until the secrets exist: set the repository variable ISA_LIVE to true (docs/DEPLOY.md).
+    if: vars.ISA_LIVE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:

@@ -742,6 +742,9 @@
   max-height: calc(var(--h-row-compact) * 16);
   border-radius: var(--r-tile);
 }
+.isa-list__more {
+  margin: var(--s-3) 0 0;
+}
 .isa-table__caption {
   padding-bottom: var(--s-3);
   text-align: left;

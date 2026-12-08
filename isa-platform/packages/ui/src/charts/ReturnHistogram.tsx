@@ -5,11 +5,10 @@ import { LinePath } from '@visx/shape';
 import { useMemo } from 'react';
 import { ChartAxisBottom, ChartAxisLeft, ChartGrid } from './axes';
 import { ChartSvg } from './ChartFrame';
-import { marginFor } from './text';
+import { marginFor, pctTickFormat } from './text';
 
 const TOP = 22;
 const BOTTOM = 26;
-const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 
 /**
  * The distribution of returns over the expected-shortfall horizon, with a normal curve for reference (guide
@@ -44,6 +43,7 @@ export function ReturnHistogram({
     () => scaleLinear<number>({ domain: [hist.bins[0]!.x0, hist.bins.at(-1)!.x1], range: [0, innerW] }),
     [hist, innerW],
   );
+  const pctTick = useMemo(() => pctTickFormat(...(x.domain() as [number, number])), [x]);
   const curve = useMemo(() => {
     const steps = 80;
     const [a, b] = x.domain() as [number, number];
@@ -53,10 +53,18 @@ export function ReturnHistogram({
     });
   }, [x, mu, sigma, returns.length, hist.binWidth]);
   const cut = varFraction !== null ? -varFraction : null;
+  // When even the worst 5% of periods were gains (a cash-like portfolio, a short history in a rising market), say so.
+  const p1 = (v: number) => `${(v * 100).toFixed(1)}%`;
+  const tailText =
+    varFraction === null
+      ? 'The size of the worst 5% is unknown'
+      : varFraction > 0
+        ? `The worst 5% are losses of ${p1(varFraction)} or more`
+        : `Even the worst 5% are gains of ${p1(-varFraction)} or more`;
   const tail = returns.filter((r) => cut !== null && r <= cut).length;
   return (
     <ChartSvg
-      label={`Distribution of ${returns.length} overlapping ${horizonDays}-trading-day returns. The worst 5% are losses of ${varFraction !== null ? pct(varFraction) : 'unknown size'} or more${esLabel ? `, averaging ${esLabel}` : ''}. A normal curve is drawn for reference.`}
+      label={`Distribution of ${returns.length} overlapping ${horizonDays}-trading-day returns. ${tailText}${esLabel ? `, averaging ${esLabel}` : ''}. A normal curve is drawn for reference.`}
       width={width}
       height={height}
     >
@@ -82,7 +90,7 @@ export function ReturnHistogram({
           </g>
         )}
         <ChartAxisLeft scale={y} numTicks={4} />
-        <ChartAxisBottom scale={x} top={innerH} tickFormat={(v) => pct(Number(v))} />
+        <ChartAxisBottom scale={x} top={innerH} tickFormat={(v) => pctTick(Number(v))} />
       </Group>
     </ChartSvg>
   );

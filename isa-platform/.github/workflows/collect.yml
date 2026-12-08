@@ -3,8 +3,8 @@
 # runners queue behind everyone else's on-the-hour schedules. The cron line must match COLLECTION_SCHEDULE
 # in packages/domain/src/schedule.ts (a test checks), because the API uses it to decide what is stale.
 #
-# Inactive while isa-platform lives inside the portfolio repository: GitHub only reads workflows at a
-# repository's root. It starts running once this folder is its own repository and the secrets are set.
+# Runs only when the repository variable ISA_LIVE is true, so it waits rather than fails until the secrets
+# exist (docs/DEPLOY.md).
 name: Collect
 
 on:
@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   collect:
+    # Waits until the secrets exist: set the repository variable ISA_LIVE to true (docs/DEPLOY.md).
+    if: vars.ISA_LIVE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:

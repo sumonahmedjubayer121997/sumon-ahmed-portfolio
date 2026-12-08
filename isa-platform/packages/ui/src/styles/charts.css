@@ -178,6 +178,14 @@
   padding: 0;
   list-style: none;
 }
+.isa-chart__key-list .isa-chart__key-note {
+  flex-basis: 100%;
+}
+/* A matrix too wide for its card scrolls inside it, never off the page or out of sight. */
+.isa-chart__scroll {
+  position: relative;
+  overflow-x: auto;
+}
 .isa-chart__key-list li,
 .isa-chart__heat-legend li {
   display: inline-flex;

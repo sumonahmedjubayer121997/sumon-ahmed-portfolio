@@ -1,6 +1,5 @@
 # Dependency updates, batched weekly rather than one pull request per package (guide chapter 30).
-# Inactive while isa-platform lives inside the portfolio repository: Dependabot reads this file only at a
-# repository's root. CI's npm audit and pip-audit steps fail on known high-severity issues in the meantime.
+# CI's npm audit and pip-audit steps also fail on any known high-severity issue in between.
 version: 2
 updates:
   - package-ecosystem: npm

@@ -111,6 +111,9 @@ const config = {
     { src: '/(.*)', headers: securityHeaders, continue: true },
     // Hashed file names never change content: cache them for a year.
     { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
+    // The service worker and the manifest are checked on every visit, or an update would never reach the phone.
+    { src: '^/(sw\\.js|manifest\\.webmanifest)$', headers: { 'Cache-Control': 'no-cache' }, continue: true },
+    { src: '^/manifest\\.webmanifest$', headers: { 'Content-Type': 'application/manifest+json' }, continue: true },
     ...rewrites,
     { handle: 'filesystem' },
     // An unknown API path is a 404, never the app's HTML.

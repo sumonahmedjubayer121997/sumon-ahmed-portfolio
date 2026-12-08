@@ -1,4 +1,5 @@
 import type { ApiError, ApiErrorCode } from '@isa/domain';
+import { noteResponse } from '../lib/offline';
 
 /** A failed request, with the API's typed code: NO_DATA is not an error, UPSTREAM_DOWN is. */
 export class ApiRequestError extends Error {
@@ -24,6 +25,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     throw new ApiRequestError(0, 'NETWORK', 'The server could not be reached. Check your connection.');
   }
+  noteResponse(res);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   let json: unknown = null;

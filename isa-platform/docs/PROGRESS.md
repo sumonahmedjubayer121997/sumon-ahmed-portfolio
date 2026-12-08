@@ -39,3 +39,10 @@ One line per session: what was done, and the single next concrete action.
   (D-028), including API functions that could never have loaded on Vercel. 246 TypeScript, 40 Python and 43
   end-to-end checks pass. **Next:** the accounts in docs/DEPLOY.md and the one-off checks there; Gate 2; then
   Gate 1 and the month for Gate 3.
+- **2026-12-08** · Phase 6 built where code can go (steps 49 and 50): the installable app (manifest, service
+  worker, offline banner, saved data cleared on sign-out); a scaling review with `npm run bench:scale` and five
+  fixes found at 50 holdings; the six criteria as a checklist in the README (two ticked). The publication is held
+  until the three articles in docs/PUBLICATION.md exist. Found and fixed: sign-out never left the screen, and the
+  browser cache served the portfolio for a minute after it. Moved to its own repository, `isa-portfolio`.
+  **Next:** write the three articles; Gate 2; then the accounts in docs/DEPLOY.md, `ISA_LIVE=true`, Gate 1 and
+  the month for Gate 3.

@@ -14,6 +14,14 @@ const SCAN = ['packages/ui/src', 'apps/web/src', 'apps/web/index.html'];
 const TOKEN_FILES = new Set(['packages/ui/src/styles/tokens.css', 'packages/ui/src/styles/theme.css']);
 const problems = [];
 
+// The light and dark page backgrounds, as tokens.css defines them (the first --bg is light, the second dark).
+const BG = (() => {
+  const [light, dark] = [
+    ...readFileSync(join(root, 'packages/ui/src/styles/tokens.css'), 'utf8').matchAll(/--bg:\s*(#[0-9a-fA-F]{6})/g),
+  ].map((m) => m[1].toLowerCase());
+  return { light, dark };
+})();
+
 function* files(path) {
   const abs = join(root, path);
   if (statSync(abs).isFile()) return yield abs;
@@ -41,7 +49,18 @@ for (const scan of SCAN) {
     text.split('\n').forEach((line, i) => {
       const at = `${rel}:${i + 1}`;
       const code = line.replace(/(^|[^:])\/\/.*$/, '$1');
-      if (!isColourMaths && COLOUR.test(code)) problems.push(`${at}: colour literal outside tokens.css`);
+      // The one place a colour must be literal: <meta name="theme-color"> cannot read CSS. It is allowed only when
+      // it equals the --bg token for its scheme, so the browser chrome and the page can never drift apart.
+      const themeColour =
+        /<meta name="theme-color" content="(#[0-9a-fA-F]{6})" media="\(prefers-color-scheme: (light|dark)\)"/.exec(
+          code,
+        );
+      if (themeColour) {
+        if (themeColour[1].toLowerCase() !== BG[themeColour[2]])
+          problems.push(
+            `${at}: theme-color ${themeColour[1]} is not the ${themeColour[2]} --bg token (${BG[themeColour[2]]})`,
+          );
+      } else if (!isColourMaths && COLOUR.test(code)) problems.push(`${at}: colour literal outside tokens.css`);
       // Disabled controls are exempt from contrast requirements (WCAG 1.4.3); that is the one allowed use.
       const disabledRule = /:disabled/.test(
         text

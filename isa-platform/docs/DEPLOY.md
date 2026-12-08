@@ -5,9 +5,9 @@ in this file asks you to paste a secret anywhere but the provider's own settings
 
 ## Before the first deploy
 
-1. **Move this folder to its own repository** (D-012). The scheduled workflows in `.github/workflows` (Collect,
-   Watchdog, Backup, Integrity, Deploy) and `dependabot.yml` only run at a repository's root. Then delete
-   `.github/workflows/isa-platform.yml` from the portfolio repository.
+1. **The repository is `isa-portfolio`** (D-012). Its scheduled workflows (Collect, Watchdog, Backup, Integrity,
+   Deploy) wait for the repository variable `ISA_LIVE`: set it to `true` (Settings, Secrets and variables,
+   Actions, Variables) once the secrets below are in place, and they start.
 2. **Database: Neon** (D-028). Branching gives every pull request its own copy of the data. Create a project, note
    its id, and confirm the backup retention period in its settings rather than assuming it.
 3. **Vercel**: import the repository, set the Root Directory to `apps/web`. `vercel.json` there tells Vercel to

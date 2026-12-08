@@ -56,17 +56,23 @@ export default function Risk() {
     [status, data, error],
   );
   const es = query.data?.data.expectedShortfall;
+  // Negative when even the worst 5% of periods were gains: a cash-like portfolio, or a short, calm record. "A bad
+  // month costs about −£13,033" said the opposite of the truth (found at scale in step 50).
+  const gained = es?.gbp != null && es.gbp < 0;
 
   return (
     <>
       <header className="isa-screen-head">
         <div className="isa-screen-head__text">
-          <span className="micro">A bad month costs about</span>
-          <h1 className="hero">{es?.gbp != null ? formatGbpSummary(es.gbp) : query.isPending ? '…' : '—'}</h1>
+          <span className="micro">{gained ? 'Even a bad month gained about' : 'A bad month costs about'}</span>
+          <h1 className="hero">{es?.gbp != null ? formatGbpSummary(Math.abs(es.gbp)) : query.isPending ? '…' : '—'}</h1>
           <p className="caption measure">
-            The average loss in the worst {es ? fmtPct(1 - es.confidence).replace('.00', '') : '5%'} of{' '}
-            {es?.horizonTradingDays ?? 21}-trading-day periods, from today&apos;s holdings at today&apos;s weights
-            through their price history (historical simulation, not a normal curve).
+            {gained ? 'The average result' : 'The average loss'} in the worst{' '}
+            {es ? fmtPct(1 - es.confidence).replace('.00', '') : '5%'} of {es?.horizonTradingDays ?? 21}-trading-day
+            periods, from today&apos;s holdings at today&apos;s weights through their price history (historical
+            simulation, not a normal curve).
+            {gained &&
+              ' No period in the record lost money. A record that calm is short or unusual: read it as a limit of the history, not as safety.'}
           </p>
         </div>
       </header>
@@ -257,7 +263,7 @@ function CorrelationCard({ state, selected }: { state: DataState<RiskData>; sele
           <>
             <ChartFrame
               state={ready(pairs)}
-              height={heatmapHeight(tickers.length, 560)}
+              height={heatmapHeight(tickers)}
               table={() => <CorrelationTable data={d} selected={selected} />}
             >
               {(rows, size) => (
@@ -337,7 +343,9 @@ const DistributionChart = memo(function DistributionChart({
         <ReturnHistogram
           returns={r}
           varFraction={tail ? tail.var : null}
-          esLabel={esGbp !== null ? formatGbpSummary(esGbp) : null}
+          esLabel={
+            esGbp === null ? null : esGbp < 0 ? `a gain of ${formatGbpSummary(-esGbp)}` : formatGbpSummary(esGbp)
+          }
           horizonDays={HORIZON}
           {...size}
         />

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CorrelationHeatmap } from './charts/CorrelationHeatmap';
+import { CorrelationHeatmap, heatmapLayout } from './charts/CorrelationHeatmap';
+import { pctTickFormat } from './charts/text';
+import { splitRisk } from './charts/WeightRiskStack';
 import { Disclosure } from './components/Disclosure';
 import { DeltaPill, directionOf } from './components/Pill';
 import { StatTile } from './components/StatTile';
@@ -91,6 +93,44 @@ describe('CorrelationHeatmap', () => {
     expect(img.getAttribute('aria-label')).toMatch(/strongest pair is A and B at 0\.50/);
     expect(img.getAttribute('aria-label')).toMatch(/2 pairs are undefined/);
     expect(screen.getAllByText('—')).toHaveLength(2);
+  });
+});
+
+describe('charts at scale (step 50)', () => {
+  it('percentage ticks carry enough decimals to differ, and never read "−0%"', () => {
+    const shallow = pctTickFormat(-0.0022, 0);
+    expect([-0.002, -0.0015, -0.001, -0.0005, 0].map(shallow)).toEqual([
+      '-0.20%',
+      '-0.15%',
+      '-0.10%',
+      '-0.05%',
+      '0.00%',
+    ]);
+    const wide = pctTickFormat(-0.3, 0);
+    expect([-0.3, -0.2, -0.1, 0].map(wide)).toEqual(['-30%', '-20%', '-10%', '0%']);
+    expect(pctTickFormat(-0.004, 0.004)(-0.00001)).toBe('0.0%');
+  });
+
+  it('separates holdings that offset risk, so the bar of risk added still sums to its own whole', () => {
+    const r = splitRisk([
+      { key: 'A', label: 'A', weight: 0.5, riskShare: 1.3 },
+      { key: 'B', label: 'B', weight: 0.3, riskShare: 0.1 },
+      { key: 'C', label: 'C', weight: 0.2, riskShare: -0.4 },
+    ]);
+    expect(r.added).toBeCloseTo(1.4);
+    expect(r.offset).toBeCloseTo(0.4);
+    expect(r.offsetting.map((h) => h.key)).toEqual(['C']);
+  });
+
+  it('a 50-holding matrix keeps a fixed height, turns its column labels, and is wider than a phone', () => {
+    const tickers = Array.from({ length: 50 }, (_, i) => `H${String(i + 1).padStart(2, '0')}`);
+    const big = heatmapLayout(tickers);
+    expect(big.rotate).toBe(true);
+    expect(big.cell).toBe(16);
+    expect(big.contentWidth).toBeGreaterThan(390);
+    const small = heatmapLayout(['SGLB.L', 'SUSA', 'MMF']);
+    expect(small.rotate).toBe(false);
+    expect(small.cell).toBe(56);
   });
 });
 

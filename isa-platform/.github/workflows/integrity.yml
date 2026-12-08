@@ -2,7 +2,7 @@
 # broker's total against ours, shares that do not sum to one, gaps, and jumps that look like unadjusted splits.
 # Anything found becomes an alert, which the notifier sends. A failed check also turns this job red.
 #
-# Inactive while isa-platform lives inside the portfolio repository. Needs the secret DATABASE_URL, and
+# Runs only when the repository variable ISA_LIVE is true. Needs the secret DATABASE_URL, and
 # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID for the message.
 name: Integrity
 
@@ -16,6 +16,8 @@ permissions:
 
 jobs:
   integrity:
+    # Waits until the secrets exist: set the repository variable ISA_LIVE to true (docs/DEPLOY.md).
+    if: vars.ISA_LIVE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

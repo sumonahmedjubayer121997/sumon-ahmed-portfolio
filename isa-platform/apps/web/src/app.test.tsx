@@ -294,3 +294,35 @@ describe('the banner above every screen', () => {
     expect(screen.getByText('Sample data:')).toBeTruthy(); // the quiet label, not a warning
   });
 });
+
+describe('risk when even the worst periods were gains', () => {
+  it('says so, instead of "a bad month costs about −£X"', async () => {
+    const calm = {
+      ...risk,
+      expectedShortfall: { ...risk.expectedShortfall, gbp: -1234 },
+    };
+    handler = (url) => (url === '/api/session' ? { status: 200, body: { authenticated: true } } : ok(calm));
+    renderApp('/risk');
+    expect(await screen.findByText('Even a bad month gained about')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('£1,234');
+    expect(screen.getByText(/No period in the record lost money/)).toBeTruthy();
+  });
+});
+
+describe('signing out', () => {
+  it('returns to the sign-in screen at once (it stayed on the screen until step 49)', async () => {
+    let signedIn = true;
+    handler = (url, init) => {
+      if (url === '/api/session' && init?.method === 'DELETE') {
+        signedIn = false;
+        return { status: 204 };
+      }
+      if (url === '/api/session') return { status: 200, body: { authenticated: signedIn } };
+      if (url === '/api/usage') return { status: 200, body: { data: { screens: [], alerts: [], sinceDays: 90 } } };
+      return signedIn ? ok(overview()) : { status: 401, body: { error: { code: 'UNAUTHORISED', message: 'x' } } };
+    };
+    renderApp('/settings');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByLabelText('Password')).toBeTruthy();
+  });
+});

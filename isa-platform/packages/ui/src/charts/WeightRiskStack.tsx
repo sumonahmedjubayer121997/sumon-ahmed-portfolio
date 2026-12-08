@@ -18,7 +18,19 @@ const GAP = 2; // background between segments, so adjacent blocks of similar col
  * two segments is the finding: a position at 8% of the portfolio carrying 22% of its risk. The four largest risk
  * contributors get series colours; the rest fold into "Other". The total portfolio volatility is printed, because
  * the risk shares sum to a real quantity.
+ *
+ * A holding that moves against the rest (bonds or gold beside equities, often) has a negative share: it offsets
+ * risk, and the others' shares then sum to more than 100%. A stacked bar cannot draw a negative, so the risk bar
+ * becomes "risk added", scaled to its own total, and the offsetting holdings are named in the legend (found at 50
+ * holdings in step 50, where the bar ran off its edge).
  */
+export function splitRisk(holdings: readonly StackHolding[]) {
+  const adding = holdings.filter((h) => h.riskShare > 0);
+  const offsetting = holdings.filter((h) => h.riskShare < 0).sort((a, b) => a.riskShare - b.riskShare);
+  const added = adding.reduce((s, h) => s + h.riskShare, 0);
+  return { adding, offsetting, added, offset: -offsetting.reduce((s, h) => s + h.riskShare, 0) };
+}
+
 export function WeightRiskStack({
   holdings,
   width,
@@ -32,34 +44,42 @@ export function WeightRiskStack({
   selected?: string | undefined;
   onSelect?: (key: string) => void;
 }) {
+  const { offsetting, added } = useMemo(() => splitRisk(holdings), [holdings]);
   const segments = useMemo(() => {
     const sorted = [...holdings].sort((a, b) => b.riskShare - a.riskShare);
-    const lead = sorted.slice(0, MAX_SERIES_PER_CHART).map((h, i) => ({ ...h, cls: `isa-chart__fill-${i + 1}` }));
-    const rest = sorted.slice(MAX_SERIES_PER_CHART);
+    const lead = sorted
+      .slice(0, MAX_SERIES_PER_CHART)
+      .filter((h) => h.riskShare > 0)
+      .map((h, i) => ({ ...h, bar: h.riskShare / added, cls: `isa-chart__fill-${i + 1}` }));
+    const rest = sorted.filter((h) => !lead.some((l) => l.key === h.key));
     if (rest.length) {
       lead.push({
         key: '__other',
         label: `Other (${rest.length})`,
         weight: rest.reduce((s, h) => s + h.weight, 0),
         riskShare: rest.reduce((s, h) => s + h.riskShare, 0),
+        bar: rest.reduce((s, h) => s + Math.max(0, h.riskShare), 0) / added,
         cls: 'isa-chart__fill-other',
       });
     }
     return lead;
-  }, [holdings]);
-  const left = marginFor(['Share of risk', 'Weight'], 14);
+  }, [holdings, added]);
+  const riskLabel = offsetting.length ? 'Risk added' : 'Share of risk';
+  const left = marginFor([riskLabel, 'Weight'], 14);
   const innerW = Math.max(40, width - left - 8);
   const rows = [
     { key: 'weight', label: 'Weight', value: (s: (typeof segments)[number]) => s.weight },
-    { key: 'risk', label: 'Share of risk', value: (s: (typeof segments)[number]) => s.riskShare },
+    { key: 'risk', label: riskLabel, value: (s: (typeof segments)[number]) => s.bar },
   ];
   const height = 20 + rows.length * (BAR + 22);
-  const describe = segments
-    .map(
-      (s) =>
-        `${s.label} ${(s.weight * 100).toFixed(1)}% of the portfolio and ${(s.riskShare * 100).toFixed(1)}% of its risk`,
-    )
-    .join('; ');
+  const describe =
+    segments
+      .map(
+        (s) =>
+          `${s.label} ${(s.weight * 100).toFixed(1)}% of the portfolio and ${(s.riskShare * 100).toFixed(1)}% of its risk`,
+      )
+      .join('; ') +
+    (offsetting.length ? `; ${offsetting.length} holding${offsetting.length === 1 ? '' : 's'} offset risk` : '');
   return (
     <ChartSvg label={`Weight against share of portfolio risk: ${describe}.`} width={width} height={height}>
       {portfolioVol !== null && (
@@ -109,11 +129,22 @@ export function WeightRiskStack({
   );
 }
 
-/** The key for the stack, as text with swatches: ticker, weight, share of risk. */
+const LIST_AT_MOST = 8;
+const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`;
+
+/** The key for the stack, as text with swatches: ticker, weight, share of risk; then any holdings that offset it. */
 export function StackLegend({ holdings }: { holdings: readonly StackHolding[] }) {
+  const { offsetting, offset } = splitRisk(holdings);
   const sorted = [...holdings].sort((a, b) => b.riskShare - a.riskShare);
-  const lead = sorted.slice(0, MAX_SERIES_PER_CHART);
-  const rest = sorted.slice(MAX_SERIES_PER_CHART);
+  const lead = sorted.slice(0, MAX_SERIES_PER_CHART).filter((h) => h.riskShare > 0);
+  const rest = sorted.filter((h) => !lead.includes(h));
+  const names = (hs: readonly StackHolding[]) =>
+    hs.length > LIST_AT_MOST
+      ? `${hs
+          .slice(0, LIST_AT_MOST - 2)
+          .map((h) => h.label)
+          .join(', ')} and ${hs.length - (LIST_AT_MOST - 2)} more (see the table)`
+      : hs.map((h) => h.label).join(', ');
   return (
     <ul className="isa-chart__key-list">
       {lead.map((h, i) => (
@@ -129,7 +160,15 @@ export function StackLegend({ holdings }: { holdings: readonly StackHolding[] })
         <li>
           <span className="isa-chart__swatch isa-chart__fill-other" aria-hidden="true" />
           <span className="card-title">Other</span>
-          <span className="caption">{rest.map((h) => h.label).join(', ')}</span>
+          <span className="caption">{names(rest)}</span>
+        </li>
+      )}
+      {offsetting.length > 0 && (
+        <li className="isa-chart__key-note">
+          <span className="caption">
+            <strong>Offsetting risk:</strong> {names(offsetting)}. They move against the rest, so together they cancel{' '}
+            {pct1(offset)} of it; the shares above add up to more than 100% by the same amount.
+          </span>
         </li>
       )}
     </ul>

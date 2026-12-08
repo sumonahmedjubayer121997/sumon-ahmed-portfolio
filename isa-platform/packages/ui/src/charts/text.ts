@@ -1,3 +1,5 @@
+import { tickStep } from 'd3-array';
+
 let ctx: CanvasRenderingContext2D | null | undefined;
 
 /**
@@ -24,4 +26,18 @@ export function measureText(text: string, font = '500 11px "Inter Variable", Int
 /** Left margin for a set of tick labels: the widest, plus breathing room. */
 export function marginFor(labels: readonly string[], pad = 12): number {
   return Math.ceil(Math.max(0, ...labels.map((l) => measureText(l)))) + pad;
+}
+
+/**
+ * A percentage tick formatter with just enough decimals to tell neighbouring ticks apart: steps of 1% read "1%",
+ * of 0.5% read "0.5%", of 0.05% read "0.05%". A fixed precision printed "−0%, −0%, −1%, −1%" on a shallow
+ * drawdown (found at scale in step 50). Never prints "−0%".
+ */
+export function pctTickFormat(lo: number, hi: number, count = 5): (v: number) => string {
+  const step = Math.abs(tickStep(Math.min(lo, hi), Math.max(lo, hi), count)) * 100;
+  const decimals = step > 0 && Number.isFinite(step) ? Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) : 0;
+  return (v) => {
+    const text = (v * 100).toFixed(decimals);
+    return `${Number(text) === 0 ? (0).toFixed(decimals) : text}%`;
+  };
 }

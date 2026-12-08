@@ -17,6 +17,7 @@ import type {
 } from '@isa/domain';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
+import { clearSavedData } from '../lib/offline';
 import { keys } from './keys';
 
 // Server state lives in TanStack Query and is read directly: never copied into component state.
@@ -72,9 +73,13 @@ export function useSignOut() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.del<void>('/api/session'),
-    onSuccess: () => {
-      qc.clear();
+    onSuccess: async () => {
+      // Signed out first, on the session query the shell is already watching: clearing the cache before setting
+      // it left the shell attached to a removed query, so the screen never changed (found in step 49, the first
+      // time sign-out was tested end to end). Then the portfolio leaves memory and the device.
       qc.setQueryData(keys.session(), { authenticated: false });
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
+      await clearSavedData();
     },
   });
 }

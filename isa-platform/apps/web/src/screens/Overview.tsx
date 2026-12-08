@@ -192,6 +192,12 @@ function ValueTile({ query }: { query: ReturnType<typeof useOverview> }) {
   return <StatTile label="Portfolio value" state={state} emptyText="Nothing collected yet" />;
 }
 
+/**
+ * The ten largest; the rest are one link away. The overview is read in ten seconds, and the binding limit as a
+ * portfolio grows is attention, not servers (guide chapter 35): at fifty holdings this list was a page of scrolling.
+ */
+const OVERVIEW_ROWS = 10;
+
 function HoldingsList({ state }: { state: ReturnType<typeof toState<OverviewData, OverviewData['holdings']>> }) {
   return (
     <Card as="section" aria-label="Holdings by value, with the last 30 days">
@@ -211,33 +217,46 @@ function HoldingsList({ state }: { state: ReturnType<typeof toState<OverviewData
         empty={() => <EmptyState title="No holdings yet">Positions appear after the first collection.</EmptyState>}
         error={(m) => <ErrorState message={m} />}
       >
-        {(rows) => (
-          <ul className="isa-list">
-            {rows.map((h) => {
-              const first = h.sparkline[0];
-              const last = h.sparkline.at(-1);
-              const change = first && last ? last / first - 1 : 0;
-              return (
-                <li key={h.instrumentId} className="isa-holding-row">
-                  <span className="isa-holding-row__name">
-                    <Link to={`/holdings/${encodeURIComponent(h.ticker)}`} className="card-title isa-holding-row__link">
-                      {h.ticker}
-                    </Link>
-                    <span className="caption tabular">
-                      {/* Never break a figure; the line may wrap between the two figures on a narrow phone. */}
-                      <span className="isa-nowrap">{formatGbpSummary(h.valueGbp)}</span> ·{' '}
-                      <span className="isa-nowrap">{fmtPct(h.weight)}</span>
+        {(all) => (
+          <>
+            <ul className="isa-list">
+              {all.slice(0, OVERVIEW_ROWS).map((h) => {
+                const first = h.sparkline[0];
+                const last = h.sparkline.at(-1);
+                const change = first && last ? last / first - 1 : 0;
+                return (
+                  <li key={h.instrumentId} className="isa-holding-row">
+                    <span className="isa-holding-row__name">
+                      <Link
+                        to={`/holdings/${encodeURIComponent(h.ticker)}`}
+                        className="card-title isa-holding-row__link"
+                      >
+                        {h.ticker}
+                      </Link>
+                      <span className="caption tabular">
+                        {/* Never break a figure; the line may wrap between the two figures on a narrow phone. */}
+                        <span className="isa-nowrap">{formatGbpSummary(h.valueGbp)}</span> ·{' '}
+                        <span className="isa-nowrap">{fmtPct(h.weight)}</span>
+                      </span>
                     </span>
-                  </span>
-                  <Sparkline values={h.sparkline} />
-                  <span className="isa-holding-row__delta">
-                    <DeltaPill direction={directionOf(change)} value={formatPctAbs(change)} />
-                    <span className="caption">30 days</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+                    <Sparkline values={h.sparkline} />
+                    <span className="isa-holding-row__delta">
+                      <DeltaPill direction={directionOf(change)} value={formatPctAbs(change)} />
+                      <span className="caption">30 days</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {all.length > OVERVIEW_ROWS && (
+              <p className="caption isa-list__more">
+                The {OVERVIEW_ROWS} largest of {all.length}.{' '}
+                <Link className="isa-link" to="/holdings">
+                  All {all.length} holdings
+                </Link>
+              </p>
+            )}
+          </>
         )}
       </StateView>
     </Card>

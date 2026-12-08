@@ -1,0 +1,15 @@
+{
+  "name": "ISA Monitor",
+  "short_name": "ISA",
+  "description": "One Stocks and Shares ISA: is anything outside policy, and what changed.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#fafaf8",
+  "background_color": "#fafaf8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

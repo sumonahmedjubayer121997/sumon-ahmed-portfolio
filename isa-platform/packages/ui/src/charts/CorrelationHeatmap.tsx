@@ -2,7 +2,7 @@ import { clusterOrder } from '@isa/domain';
 import { useMemo, useState } from 'react';
 import { ChartSvg } from './ChartFrame';
 import { ChartTooltip } from './ChartTooltip';
-import { marginFor } from './text';
+import { marginFor, measureText } from './text';
 
 export interface CorrelationPair {
   a: string;
@@ -11,6 +11,30 @@ export interface CorrelationPair {
   rho: number | null;
   n: number;
 }
+
+const MIN_CELL = 16;
+const MAX_CELL = 56;
+/** The width cells are sized for. Wider cards leave space; narrower ones scroll the matrix inside the card. */
+const DESIGN_WIDTH = 560;
+
+/**
+ * The matrix's geometry from its labels alone, so the height a card reserves never depends on its width (no layout
+ * shift). Past about twenty holdings the column labels no longer fit across their cells and turn on their side;
+ * past about thirty the matrix is wider than a phone and scrolls inside its card (guide chapter 35).
+ */
+export function heatmapLayout(tickers: readonly string[]) {
+  const n = tickers.length;
+  const cols = Math.max(1, n - 1);
+  const left = marginFor(tickers, 10);
+  const cell = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.floor((DESIGN_WIDTH - left - 8) / cols)));
+  const labelWidth = Math.max(0, ...tickers.map((t) => measureText(t)));
+  const rotate = labelWidth > cell - 4;
+  const top = 4;
+  const bottom = rotate ? Math.ceil(labelWidth) + 12 : 24;
+  return { left, cell, rotate, top, height: top + cols * cell + bottom, contentWidth: left + cols * cell + 8 };
+}
+
+export const heatmapHeight = (tickers: readonly string[]) => heatmapLayout(tickers).height;
 
 /** Five steps on a fixed −1…1 domain, with neutral grey around zero (never a hue at the midpoint). */
 export function rhoBin(rho: number): 0 | 1 | 2 | 3 | 4 {
@@ -47,11 +71,10 @@ export function CorrelationHeatmap({
     [tickers, lookup],
   );
   const [hover, setHover] = useState<{ r: number; c: number } | null>(null);
-  const left = marginFor(order, 10);
+  const { left, cell, rotate, top, height, contentWidth } = useMemo(() => heatmapLayout(order), [order]);
   const n = order.length;
-  const cell = Math.max(18, Math.min(56, Math.floor((width - left - 8) / Math.max(1, n - 1))));
-  const top = 4;
-  const height = top + (n - 1) * cell + 24;
+  const scroll = contentWidth > width;
+  const svgWidth = scroll ? contentWidth : width;
   const showValues = n <= 12;
   const strongest = pairs.reduce<(CorrelationPair & { rho: number }) | null>(
     (m, p) => (p.rho !== null && (!m || Math.abs(p.rho) > Math.abs(m.rho)) ? { ...p, rho: p.rho } : m),
@@ -66,9 +89,9 @@ export function CorrelationHeatmap({
       : '');
   const hp = hover ? lookup.get(`${order[hover.r]}|${order[hover.c]}`) : undefined;
 
-  return (
+  const matrix = (
     <>
-      <ChartSvg label={label} width={width} height={height} onPointerLeave={() => setHover(null)}>
+      <ChartSvg label={label} width={svgWidth} height={height} onPointerLeave={() => setHover(null)}>
         {order.slice(1).map((rowT, ri) => {
           const r = ri + 1;
           const y = top + ri * cell;
@@ -120,20 +143,30 @@ export function CorrelationHeatmap({
             </g>
           );
         })}
-        {order.slice(0, -1).map((colT, c) => (
-          <text
-            key={colT}
-            className={`isa-chart__row-label${hover && hover.c === c ? ' is-strong' : ''}`}
-            x={left + c * cell + cell / 2}
-            y={top + (n - 1) * cell + 14}
-            textAnchor="middle"
-          >
-            {colT}
-          </text>
-        ))}
+        {order.slice(0, -1).map((colT, c) => {
+          const x = left + c * cell + cell / 2;
+          const y = top + (n - 1) * cell + (rotate ? 6 : 14);
+          return (
+            <text
+              key={colT}
+              className={`isa-chart__row-label${hover && hover.c === c ? ' is-strong' : ''}`}
+              x={x}
+              y={y}
+              {...(rotate
+                ? { textAnchor: 'end', dy: '0.33em', transform: `rotate(-90 ${x} ${y})` }
+                : { textAnchor: 'middle' })}
+            >
+              {colT}
+            </text>
+          );
+        })}
       </ChartSvg>
       {hover && hp && (
-        <ChartTooltip left={left + hover.c * cell + cell / 2} top={top + (hover.r - 1) * cell} containerWidth={width}>
+        <ChartTooltip
+          left={left + hover.c * cell + cell / 2}
+          top={top + (hover.r - 1) * cell}
+          containerWidth={svgWidth}
+        >
           <span className="card-title">
             {hp.a} · {hp.b}
           </span>
@@ -149,12 +182,18 @@ export function CorrelationHeatmap({
       )}
     </>
   );
+  if (!scroll) return matrix;
+  return (
+    <div
+      className="isa-chart__scroll"
+      role="region"
+      aria-label={`Correlation matrix of ${n} holdings: wider than the card, scroll sideways`}
+      tabIndex={0}
+    >
+      {matrix}
+    </div>
+  );
 }
-
-export const heatmapHeight = (n: number, width: number) => {
-  const cell = Math.max(18, Math.min(56, Math.floor((width - 60) / Math.max(1, n - 1))));
-  return 4 + (n - 1) * cell + 24;
-};
 
 /** The colour key: five steps, with their ranges, above the matrix. */
 export function HeatLegend() {

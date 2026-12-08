@@ -3,15 +3,14 @@
 A personal investment instrument for one UK Stocks and Shares ISA, built by following _Building an Investment Data
 Platform_. Phase 6 adds a public data-visualisation publication fed by it.
 
-> **Status: Phases 1 to 5 built; Gates 1, 2 and 3 not yet passed.** The data layer, the design system, the seven
-> screens and their charts, and the hardening (tests, accessibility audit, security, deployment, monitoring) exist
-> and are tested. What remains needs you: credentials and a price provider for Gate 1 (see
-> [Phase 1 status](#phase-1-status)), a stranger for Gate 2 (overdue; see [Phase 3 status](#phase-3-status)), and
-> the accounts in [docs/DEPLOY.md](docs/DEPLOY.md), then a month untouched, for Gate 3.
+> **Status: all six phases built as far as code can go; Gates 1, 2 and 3 not yet passed.** The data layer, the
+> design system, the seven screens and their charts, the hardening, the installable app and a scaling review exist
+> and are tested. What remains needs you: credentials and a price provider (Gate 1), a stranger (Gate 2, overdue),
+> the accounts in [docs/DEPLOY.md](docs/DEPLOY.md) and a month untouched (Gate 3), and three articles before the
+> publication is built ([docs/PUBLICATION.md](docs/PUBLICATION.md)). See [What finished means](#what-finished-means).
 >
-> **Where this lives:** this folder is a temporary home inside the portfolio repository. The guide asks for a separate
-> repository (`isa-platform`), and this folder moves there unchanged once it exists. See D-012 in
-> [docs/DECISIONS.md](docs/DECISIONS.md).
+> **Where this lives:** its own repository, `isa-portfolio` (D-012). The scheduled workflows there wait for the
+> repository variable `ISA_LIVE=true`, set once the secrets in [docs/DEPLOY.md](docs/DEPLOY.md) are in place.
 
 **Draft notice.** The two paragraphs below and the requirement cuts were drafted from the guide. Rewrite them in your
 own words: the guide treats them as yours, and you will refer back to them every time you want to add something.
@@ -234,6 +233,35 @@ NaN prices despite a positive check; no API function could have loaded on Vercel
 ring; following a link left focus behind. Checked: 246 TypeScript and 40 Python tests, 43 end-to-end and audit
 checks against the deployment artifacts, 26 visual baselines, 50 Storybook stories in both themes, and a backup
 restored into a scratch database. Decisions: D-028. What needs your accounts: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Phase 6 status
+
+| Step | What                         | Where                                                                                          |
+| ---- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| 49   | Publication                  | **Held**: three articles first (the guide's test). Briefs and figures in docs/PUBLICATION.md   |
+| 49   | Mobile                       | Installable app: manifest, icons, a service worker; offline shows the last copy under a banner |
+| 50   | Scaling, what finished means | `npm run bench:scale`; five fixes found at 50 holdings; the checklist below; D-029             |
+
+Found and fixed: sign-out never left the screen (since Phase 3); the browser's cache served the portfolio for a
+minute after sign-out; negative shares of risk overflowed their bar; a calm record read "a bad month costs about
+−£13,033"; shallow axes repeated their labels; the overview ranked whole histories to draw 30-day lines. Checked:
+251 TypeScript and 40 Python tests, 45 end-to-end, audit and offline checks against the deployment artifacts.
+
+## What finished means
+
+The six criteria from the guide's first chapter (and its last). When all six are ticked, stop building for a month
+and only use it.
+
+- [ ] **Collection runs with no manual step.** Built (Collect, every three hours, with a retry); runs once the
+      repository has its secrets and `ISA_LIVE=true`.
+- [x] **Every number in the formula reference is computed, not typed.** Every figure comes from `packages/domain`,
+      tested against the worked examples and the seven invariants.
+- [x] **Every number is traceable on screen to its inputs.** Every chart has its table; every response carries when
+      it was collected, computed and by which code version.
+- [ ] **Policy limits live in the database, and a breach notifies exactly once.** Both built and tested; the
+      message needs the Telegram bot (D-010).
+- [ ] **It runs a month untouched and you would notice if it stopped.** Gate 3: `npm run gate3` after the month.
+- [ ] **A stranger reads the overview in ten seconds.** Gate 2: not yet run.
 
 ## Running it locally
 

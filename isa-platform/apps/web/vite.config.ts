@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -115,13 +116,48 @@ function apiFunctions(): Plugin {
   };
 }
 
+const PUBLIC_SHELL = [
+  '/manifest.webmanifest',
+  '/favicon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png',
+];
+
+/**
+ * Emits /sw.js from sw/sw.template.js with this build's files to precache and a version derived from them, so
+ * every deploy is a new worker with a new shell cache (guide chapter 34). Build only: the dev server never
+ * registers a worker, so nothing in development is ever served stale.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: 'isa-service-worker',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const built = Object.keys(bundle)
+        .filter((f) => /\.(js|css|woff2)$/.test(f))
+        .map((f) => `/${f}`);
+      const precache = ['/index.html', ...built.sort(), ...PUBLIC_SHELL];
+      const version = createHash('sha256').update(precache.join('\n')).digest('hex').slice(0, 12);
+      const template = readFileSync(fileURLToPath(new URL('./sw/sw.template.js', import.meta.url)), 'utf8');
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: template
+          .replace("const VERSION = '__VERSION__';", `const VERSION = ${JSON.stringify(version)};`)
+          .replace('const PRECACHE = __PRECACHE__;', `const PRECACHE = ${JSON.stringify(precache)};`),
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Server-only variables from isa-platform/.env, for the API functions in dev. Only VITE_ variables reach the
   // browser bundle, and scripts/check-secrets.mjs forbids secret-looking ones.
   Object.assign(process.env, { ...loadEnv(mode, envDir, ''), ...process.env });
   return {
     envDir,
-    plugins: [react(), tailwindcss(), apiFunctions()],
+    plugins: [react(), tailwindcss(), apiFunctions(), serviceWorker()],
     build: { target: 'es2022' },
   };
 });

@@ -124,7 +124,12 @@ the guide's environment schema already allows for it. Email is the fallback.
   `apps/collector/collector/prices.py`; its name goes in `prices.source`.
 - **Filings (F11):** SEC EDGAR for US companies; Companies House filing history for UK companies. Phase 5.
 
-## D-012 · 2026-12-08 · Temporary home in the portfolio repository
+## D-012 · 2026-12-08 · Temporary home in the portfolio repository (_moved: now `isa-portfolio`_)
+
+**Update, Phase 6:** moved to its own repository, `isa-portfolio` (the name Sumon chose), with its history, by
+`git subtree split`. Its scheduled workflows (Collect, Watchdog, Backup, Integrity, Deploy) run only when the
+repository variable `ISA_LIVE` is `true`, so they wait rather than fail every hour until the secrets exist.
+The original notes follow.
 
 The guide asks for a separate `isa-platform` repository. Until one exists, the project lives in `isa-platform/`
 inside the portfolio repository on a feature branch. It shares no code with the portfolio. Phase 1 went ahead here
@@ -415,6 +420,59 @@ first; migrations are expand-only, so an application rollback never needs a data
 snapshots, and the longest time behind schedule measured. It passes when every weekday has data and the data was
 never twelve hours behind.
 
+## D-029 · 2026-12-08 · Phase 6: the app on a phone, scaling, and the publication held back
+
+**What strains (step 50), measured** with `npm run bench:scale` on ten years of daily prices:
+
+| Holdings | Price rows | Correlation refresh | Compute job | Overview          | Risk  |
+| -------- | ---------- | ------------------- | ----------- | ----------------- | ----- |
+| 5        | 12,600     | 8 ms                | 64 ms       | 7 ms              | 6 ms  |
+| 20       | 50,400     | 60 ms               | 177 ms      | 21 ms             | 6 ms  |
+| 50       | 126,000    | 238 ms              | 638 ms      | 46 ms             | 9 ms  |
+| 100      | 252,000    | 945 ms              | 1,399 ms    | 63 ms, then 11 ms | 12 ms |
+
+The correlation refresh grows with the square of the holding count, as the guide predicts, and is under a second at
+100; it now runs `concurrently`, so the risk screen reads the old matrix while the new one builds. The overview was
+the one endpoint that grew: it ranked every holding's whole history to keep 30 closes. It now reads 30 rows per
+holding through the primary key (63 ms to 11 ms at 100).
+
+Found by running the screens at 50 holdings, and fixed:
+
+- **Shares of risk can be negative.** A holding that moves against the rest offsets risk, and the others' shares
+  sum to more than 100%; the stacked bar ran off its edge. It now shows "risk added", scaled to its own total, and
+  the legend names the offsetting holdings and says by how much they cancel.
+- **"A bad month costs about −£13,033."** When even the worst 5% of periods were gains (a cash-like portfolio, a
+  short calm record), the screen now says "Even a bad month gained about £13,033" and warns that the record, not
+  the portfolio, is what is unusual.
+- **Axis labels repeated** ("−0%, −0%, −1%") on shallow ranges: ticks now carry the decimals their step needs.
+- **The correlation matrix** turns its column labels on their side when they no longer fit, and scrolls inside
+  its card when it is wider than a phone; its height depends only on the holdings, so nothing shifts.
+- **The overview lists the ten largest** holdings and links to the rest: the limit that binds first as a portfolio
+  grows is attention.
+
+**When to revisit:** correlation refresh above five seconds, or more than about 100 holdings (precompute a summary
+instead of a matrix); any endpoint above 100 ms against the real database (look for a query scanning history);
+data growth never (ten years of 100 holdings is a quarter of a million rows). The guide's table stands: visx and
+a single user, never; server rendering, only for something public; monorepo tooling, past three packages or slow
+builds.
+
+**The app on a phone (step 49).** A manifest and a service worker make the instrument installable. The shell is
+precached and served cache-first, versioned by the build, so a deploy is a new worker; page navigations try the
+network first. Data is network-first: offline, the last copy is shown under "You are offline, showing the copy
+saved at …", and a copy older than 24 hours is deleted rather than shown. The session check is kept only while it
+says "signed in"; signing out deletes every saved copy. Push notifications stay with Telegram: they work without
+the app open, and a web push service would be a second channel to maintain. Found while testing it:
+
+- **Sign-out did not leave the screen.** It cleared the query cache and then set "signed out" on a new entry the
+  shell was not watching. That was Phase 3 code; nothing had tested sign-out end to end.
+- **The browser's own cache served the portfolio for a minute after sign-out** (`private, max-age=60`). The
+  worker now revalidates every API request with the server, so a signed-out request gets the 401 it should.
+
+**The publication (step 49) is not built, deliberately.** The guide's test comes first: three complete articles
+as plain documents. docs/PUBLICATION.md has three briefs drawn from the instrument's charts, with the figures
+computed by the domain functions, and the rules for the site once the articles exist. Writing them is the test,
+so it is not done for you.
+
 ## Open questions for Sumon
 
 Needed before the step named. Nothing here should be guessed.
@@ -436,3 +494,5 @@ Needed before the step named. Nothing here should be guessed.
 | Confirm Telegram for notifications (D-010), then create the bot and save its token and your chat id as secrets                                                                                              | Before Gate 3 |
 | The accounts in docs/DEPLOY.md: Vercel, Neon, an uptime monitor, optionally Sentry; then run the three one-off checks there                                                                                 | Before Gate 3 |
 | Ten minutes with a screen reader on the Overview (VoiceOver or NVDA): do the labels make sense?                                                                                                             | Any time      |
+| Write the three articles in docs/PUBLICATION.md; the site is built only once they exist (D-029)                                                                                                             | Any time      |
+| Install the app on your phone from the deployed site, use it for a month, then list what it cannot do that you want                                                                                         | After deploy  |

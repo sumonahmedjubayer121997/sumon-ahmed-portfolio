@@ -3,6 +3,7 @@ import { Callout } from '@isa/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { fmtDateTime } from '../lib/format';
+import { useOffline } from '../lib/offline';
 
 /** The freshest meta block among the queries in the cache: the one the current screen just loaded. */
 function useLatestMeta(): ApiMeta | null {
@@ -29,6 +30,16 @@ function useLatestMeta(): ApiMeta | null {
  */
 export function StaleBanner() {
   const meta = useLatestMeta();
+  const offline = useOffline();
+  if (offline) {
+    return (
+      <Callout tone="warn" title="You are offline" live>
+        {offline === 'none'
+          ? 'There is no copy of this screen from the last 24 hours to show.'
+          : `Showing the copy saved at ${fmtDateTime(offline)}. It may not reflect today, and nothing will update until you are back online.`}
+      </Callout>
+    );
+  }
   if (!meta) return null;
   const asOf = meta.asOf ? fmtDateTime(meta.asOf) : 'an unknown time';
   return (

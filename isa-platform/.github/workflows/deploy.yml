@@ -9,7 +9,7 @@
 # Migrations are expand-only (add, never drop in the same deploy), so a rollback of the app is always safe: promote
 # the previous deployment in Vercel (Deployments -> ... -> Promote) or `npx vercel rollback`. See docs/DEPLOY.md.
 #
-# Inactive while isa-platform lives inside the portfolio repository. Needs secrets VERCEL_TOKEN, VERCEL_ORG_ID,
+# Runs only when the repository variable ISA_LIVE is true (set it once these exist). Needs secrets VERCEL_TOKEN, VERCEL_ORG_ID,
 # VERCEL_PROJECT_ID, NEON_API_KEY, DATABASE_URL (production), and the variable NEON_PROJECT_ID. APP_PASSWORD and
 # SESSION_SECRET live in the Vercel project's environment variables, for Preview and Production.
 name: Deploy
@@ -36,7 +36,7 @@ env:
 
 jobs:
   preview:
-    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    if: vars.ISA_LIVE == 'true' && github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -77,7 +77,7 @@ jobs:
         run: node scripts/smoke.mjs "${{ steps.deploy.outputs.url }}"
 
   cleanup:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    if: vars.ISA_LIVE == 'true' && github.event_name == 'pull_request' && github.event.action == 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -88,7 +88,7 @@ jobs:
           api_key: ${{ secrets.NEON_API_KEY }}
 
   production:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    if: vars.ISA_LIVE == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production

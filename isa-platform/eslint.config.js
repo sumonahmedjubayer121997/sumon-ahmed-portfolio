@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/storybook-static/**',
       '**/.vercel/**',
+      'apps/web/sw/**',
       'test-results/**',
       'playwright-report/**',
       'apps/collector/**',

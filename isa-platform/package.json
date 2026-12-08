@@ -34,6 +34,7 @@
     "integrity": "node --env-file-if-exists=.env --import tsx apps/compute/src/integrity-main.ts",
     "notify": "node --env-file-if-exists=.env --import tsx apps/compute/src/notify-main.ts",
     "gate3": "node --env-file-if-exists=.env --import tsx apps/compute/src/gate3-main.ts",
+    "bench:scale": "node --env-file-if-exists=.env --import tsx apps/compute/src/bench-scale.ts",
     "hooks:install": "node scripts/install-hooks.mjs",
     "storybook": "npm run storybook -w packages/ui --",
     "build-storybook": "npm run build-storybook -w packages/ui",

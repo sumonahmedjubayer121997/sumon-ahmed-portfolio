@@ -1,6 +1,5 @@
 # Lint, typecheck, tests and build on every push. Database tests run against a real Postgres service.
-# While isa-platform lives inside the portfolio repository, the copy that runs is
-# ../../.github/workflows/isa-platform.yml at that repository's root (same jobs, path-filtered).
+# The portfolio repository, where this project started, runs a path-filtered copy of these jobs.
 name: CI
 
 on: [push, pull_request]

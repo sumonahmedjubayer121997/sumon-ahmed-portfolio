@@ -2,7 +2,7 @@
 # workflow file, a scheduler outage), which is the one failure the collector cannot report about itself.
 # An external uptime monitor on /api/health covers the case where GitHub Actions is not running at all.
 #
-# Inactive while isa-platform lives inside the portfolio repository. Needs DATABASE_URL, TELEGRAM_BOT_TOKEN and
+# Runs only when the repository variable ISA_LIVE is true. Needs DATABASE_URL, TELEGRAM_BOT_TOKEN and
 # TELEGRAM_CHAT_ID as secrets.
 name: Watchdog
 
@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   notify:
+    # Waits until the secrets exist: set the repository variable ISA_LIVE to true (docs/DEPLOY.md).
+    if: vars.ISA_LIVE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:

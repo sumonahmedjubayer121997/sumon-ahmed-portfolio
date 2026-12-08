@@ -10,6 +10,8 @@ const PORT = 5198;
 export default defineConfig({
   ...base,
   outputDir: 'test-results/e2e-prod',
+  // The installable-app tests need the service worker, which only production builds have.
+  testMatch: ['e2e/**/*.spec.ts', 'audit/**/*.spec.ts', 'pwa/**/*.spec.ts'],
   use: { ...base.use, baseURL: `http://localhost:${PORT}` },
   webServer: {
     command: `node --env-file-if-exists=.env scripts/serve-vercel.mjs ${PORT}`,

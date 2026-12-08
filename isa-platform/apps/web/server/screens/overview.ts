@@ -106,14 +106,17 @@ export async function getOverview(sql: Sql, now: Date, buildVersion: string): Pr
 async function loadSparklines(sql: Sql, ids: number[]): Promise<Map<number, number[]>> {
   const out = new Map<number, number[]>();
   if (!ids.length) return out;
+  // The newest 30 closes per holding, each read backwards through the (instrument_id, trade_date) primary key.
+  // Ranking every holding's whole history to keep 30 rows sorted 252,000 rows at 100 holdings and ten years
+  // (found by npm run bench:scale, step 50); this reads 30 per holding whatever the history's length.
   const rows = await sql<{ instrument_id: string; close: number }[]>`
-    select instrument_id, close::float8 as close from (
-      select instrument_id, trade_date, close_native as close,
-             row_number() over (partition by instrument_id order by trade_date desc) as n
-      from prices where instrument_id in ${sql(ids)}
+    select h.id as instrument_id, recent.close::float8 as close
+    from unnest(${ids}::bigint[]) as h(id)
+    cross join lateral (
+      select trade_date, close_native as close from prices
+      where instrument_id = h.id order by trade_date desc limit 30
     ) recent
-    where n <= 30
-    order by instrument_id, trade_date`;
+    order by h.id, recent.trade_date`;
   for (const r of rows) {
     const id = Number(r.instrument_id);
     out.set(id, [...(out.get(id) ?? []), r.close]);

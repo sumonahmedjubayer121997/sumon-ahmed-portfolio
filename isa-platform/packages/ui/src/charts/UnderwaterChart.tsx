@@ -1,6 +1,7 @@
 import { lttb } from '@isa/domain';
 import { AreaClosed, LinePath } from '@visx/shape';
 import { useCallback, useMemo } from 'react';
+import { pctTickFormat } from './text';
 import { TimeChart, type LinearScale } from './TimeChart';
 import { formatDay, toTime } from './time';
 
@@ -10,7 +11,6 @@ export interface DrawdownPoint {
   drawdown: number;
 }
 
-const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 const pct1 = (v: number) => `${(Math.abs(v) * 100).toFixed(1)}%`;
 
 /**
@@ -47,6 +47,7 @@ export function UnderwaterChart({
     [points],
   );
   const domain = useMemo<[number, number]>(() => [Math.min(trough.drawdown * 1.1, -0.01), 0], [trough]);
+  const formatY = useMemo(() => pctTickFormat(domain[0], domain[1]), [domain]);
   const marks = useCallback(
     (x: (t: number) => number, y: LinearScale) => {
       const tx = x(toTime(trough.date));
@@ -92,7 +93,7 @@ export function UnderwaterChart({
       height={height}
       times={times}
       yDomain={domain}
-      formatY={pct}
+      formatY={formatY}
       label={`${label}: the deepest fall below a previous peak was ${pct1(trough.drawdown)}, on ${formatDay(toTime(trough.date))}, needing a ${pct1(recovery)} gain to recover. Now ${now === 0 ? 'at a new high' : `${pct1(now)} below the peak`}.`}
       marks={marks}
       focusY={(i) => shown[i]!.drawdown}
