@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 
@@ -90,7 +91,7 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, { ...loadEnv(mode, envDir, ''), ...process.env });
   return {
     envDir,
-    plugins: [react(), apiFunctions()],
+    plugins: [react(), tailwindcss(), apiFunctions()],
     build: { target: 'es2022' },
   };
 });

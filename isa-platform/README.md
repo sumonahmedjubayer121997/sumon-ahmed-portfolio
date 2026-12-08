@@ -3,9 +3,10 @@
 A personal investment instrument for one UK Stocks and Shares ISA, built by following _Building an Investment Data
 Platform_. Phase 6 adds a public data-visualisation publication fed by it.
 
-> **Status: Phase 1 (data layer) built; Gate 1 not yet passed.** Schema, collector, computation and API exist and are
-> tested against a real Postgres. Gate 1 needs real credentials, a price provider and a week of unattended runs (see
-> [Phase 1 status](#phase-1-status)). There are still no screens, on purpose: they come after the design system.
+> **Status: Phases 1 and 2 built; Gate 1 not yet passed.** The data layer (schema, collector, computation, API) and
+> the design system (validated tokens, component library in Storybook) exist and are tested. Gate 1 needs real
+> credentials, a price provider and a week of unattended runs (see [Phase 1 status](#phase-1-status)). Screens come
+> next, in Phase 3.
 >
 > **Where this lives:** this folder is a temporary home inside the portfolio repository. The guide asks for a separate
 > repository (`isa-platform`), and this folder moves there unchanged once it exists. See D-012 in
@@ -162,6 +163,21 @@ Seven phases, fifty steps. The full plan, with a "done when" test per step, is i
 | N7  | Ingestion failure visible within one hour     | Every run is logged in `ingest_runs`; notifications arrive in Phase 5                           |
 | N8  | No secret in the repository or client bundle  | `.env` ignored; `npm run lint` fails on secrets in client code                                  |
 | N9  | The system cannot trade                       | The broker client sends GET requests only; the key must be read-only                            |
+
+## Phase 2 status
+
+| Step | What                        | Where                                                                                 |
+| ---- | --------------------------- | ------------------------------------------------------------------------------------- |
+| 21   | Design brief                | `docs/DECISIONS.md` D-020 (draft until you redo it with your own five references)     |
+| 22   | Colour tokens               | `packages/ui/src/styles/tokens.css`, validated by `tokens.test.ts` (D-021)            |
+| 23   | Typography                  | Inter and Instrument Serif, self-hosted; `.micro`, `.tabular`, the type scale         |
+| 24   | Layout, space, depth        | Page shell, grid, fixed-height cards and matching skeletons; no layout shift (tested) |
+| 25   | Component library           | `packages/ui`, every component in Storybook with its four states                      |
+| 26   | Accessibility in primitives | Focus ring, 44px targets, Radix keyboard behaviour; axe on every story, both themes   |
+| 27   | Motion                      | Animated hero figure and the disclosure transition, both off under reduced motion     |
+
+Browse it with `npm run storybook` (http://localhost:6006), or check it with
+`npm run build-storybook && npm run test:a11y`.
 
 ## Running it locally
 

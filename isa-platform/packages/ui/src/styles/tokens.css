@@ -1,0 +1,178 @@
+/*
+ * Design tokens: the guide's Appendix A, corrected where validation failed (docs/DECISIONS.md D-021).
+ *
+ * The only file in the codebase allowed to contain a colour value. Everything else uses these custom
+ * properties; `npm run lint` fails on a hex, rgb() or hsl() literal anywhere else.
+ *
+ * Rules:
+ *   1. A colour belongs to exactly one group. Accent is never data; data is never chrome.
+ *   2. Series colours are assigned in order, never cycled, never chosen by eye. Past four series on one chart,
+ *      fold the rest into "Other". Slots 5 to 7 exist for "Other" and small multiples.
+ *   3. Dark values are chosen against the dark surface, never computed by inversion.
+ *   4. Spacing comes from the nine-value set. One radius per role, one elevation level, one easing curve.
+ *   5. Every delta carries an arrow and a sign as well as a colour.
+ *
+ * After any edit to a colour, run `npm test`: packages/ui/src/tokens.test.ts re-checks every contrast pair and
+ * the colour-blind distinctness of the series palette, in both themes.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---- surfaces and ink ---- */
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-sunken: #f3f3ef;
+  --ink: #1a1a18;
+  --ink-secondary: #6e6e67;
+  --ink-tertiary: #9b9b93; /* decorative and disabled only: 2.8:1, never for text that carries meaning */
+  --line: #e7e6e0;
+
+  /* ---- accent: interface only, never data ---- */
+  --accent: #f28c28;
+  --accent-ink: #8a4a08;
+  --accent-wash: #fdf1e4;
+  --on-accent: #1a1a18; /* text on an accent fill: white on this orange is only 2.4:1 */
+  --focus: #8a4a08; /* the orange accent is 2.4:1 on white, below the 3:1 a focus ring needs; its deep shade is 6.6:1 */
+
+  /* ---- semantic: performance only, never chrome ---- */
+  --up: #2a794c; /* guide #2E7D4F was 4.44:1 on its wash, just under 4.5 */
+  --up-wash: #e8f3ec;
+  --down: #b5452f;
+  --down-wash: #fbede9;
+  --warn: #936500; /* guide #B07D18 was 3.6:1 on white */
+  --warn-wash: #fbf3e2;
+
+  /* ---- series: charts only. Order is the colour-blind safety mechanism (D-021). ---- */
+  --series-1: #1f4fac; /* blue */
+  --series-2: #f674c1; /* magenta: 2.6:1 on white, so it always carries a direct label */
+  --series-3: #9368ef; /* violet */
+  --series-4: #01a374; /* aqua */
+  --series-5: #f2a600; /* yellow: 2.1:1, direct label always */
+  --series-6: #008a17; /* green */
+  --series-7: #ec4647; /* red */
+
+  /* ---- sequential (magnitude) and diverging (meaningful zero, grey midpoint) ---- */
+  --seq-1: #eef4fc;
+  --seq-2: #c9dcf5;
+  --seq-3: #8fb6ea;
+  --seq-4: #4d86d6;
+  --seq-5: #1f4fac;
+  --div-neg-2: #b5452f;
+  --div-neg-1: #e3a597;
+  --div-mid: #e7e6e0;
+  --div-pos-1: #93b6e6;
+  --div-pos-2: #1f4fac;
+
+  /* ---- chart chrome ---- */
+  --chart-grid: #efeee9;
+  --chart-axis: #c9c8c1;
+  --chart-ref: #b6b5ae;
+  --on-fill: #ffffff;
+
+  /* ---- type ---- */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --size-hero: 44px;
+  --size-display: 28px;
+  --size-section: 20px;
+  --size-card: 15px;
+  --size-body: 14px;
+  --size-figure: 15px;
+  --size-micro: 11px;
+  --size-caption: 12px;
+  --track-hero: -0.02em;
+  --track-display: -0.01em;
+  --track-section: -0.01em;
+  --track-micro: 0.08em;
+
+  /* ---- space: nothing outside this set ---- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 48px;
+  --s-9: 64px;
+
+  /* ---- fixed heights: async containers reserve their final size ---- */
+  --h-stat: 136px;
+  --h-row-comfortable: 60px;
+  --h-row-compact: 44px;
+  --h-sparkline: 30px;
+  --h-target: 44px; /* minimum hit target */
+
+  /* ---- layout ---- */
+  --grid-min: 300px; /* auto-fit column minimum */
+  --content-max: 1280px;
+  --sidebar-w: 232px;
+  --tabbar-h: 64px;
+
+  /* ---- radius ---- */
+  --r-card: 16px;
+  --r-tile: 10px;
+  --r-pill: 999px;
+  --r-bar: 4px;
+
+  /* ---- elevation: one level, light mode only ---- */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+
+  /* ---- motion ---- */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-data: 400ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #121211;
+  --surface: #1c1c1a;
+  --surface-sunken: #171715;
+  --ink: #f2f1ec;
+  --ink-secondary: #a3a29b;
+  --ink-tertiary: #77766f;
+  --line: #2c2c29;
+
+  --accent: #f5a04e;
+  --accent-ink: #ffd6a8;
+  --accent-wash: #2a1d0e;
+  --on-accent: #121211;
+  --focus: #f5a04e;
+
+  --up: #4fa877;
+  --up-wash: #13261b;
+  --down: #d97059;
+  --down-wash: #2a1512;
+  --warn: #d4a33c;
+  --warn-wash: #2a2110;
+
+  --series-1: #1364d0; /* blue */
+  --series-2: #c63563; /* magenta */
+  --series-3: #b591f9; /* violet */
+  --series-4: #27db9d; /* aqua */
+  --series-5: #d28e05; /* yellow */
+  --series-6: #0aac23; /* green */
+  --series-7: #eb6263; /* red */
+
+  --seq-1: #1a2433;
+  --seq-2: #1f3b63;
+  --seq-3: #2c5a99;
+  --seq-4: #4f86d0;
+  --seq-5: #8fb9f2;
+  --div-neg-2: #d97059;
+  --div-neg-1: #7a3f33;
+  --div-mid: #3a3a36;
+  --div-pos-1: #2f5288;
+  --div-pos-2: #8fb9f2;
+
+  --chart-grid: #262623;
+  --chart-axis: #45443f;
+  --chart-ref: #55544e;
+  --on-fill: #ffffff;
+
+  --shadow-card: none;
+}

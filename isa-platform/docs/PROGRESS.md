@@ -13,3 +13,9 @@ One line per session: what was done, and the single next concrete action.
   cookie. 94 TypeScript and 32 Python tests pass against Postgres 16. **Next:** Sumon creates the `isa-platform`
   repository and supplies a database, a read-only Trading 212 key and a price provider; then run collect by hand,
   check every field against the raw payload, and start the week for Gate 1.
+- **2026-12-08** · Phase 2 built (steps 21 to 27): design brief drafted; tokens validated for contrast and
+  colour blindness, which found and fixed 15 failures in the guide's palette (D-021); self-hosted type; page shell,
+  grid and fixed-height cards; component library in Storybook with four states each; axe on all 31 stories in both
+  themes with no violations and no layout shift; animated hero figure and disclosure gated on reduced motion.
+  **Next:** Phase 3 (shell, routing, the seven screens) against the sample data, while waiting on Gate 1's
+  credentials; and Sumon redoes the reference analysis for the brief.

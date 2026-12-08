@@ -18,3 +18,6 @@ __pycache__/
 
 # Raw API payloads captured locally during the first month (see collector README)
 apps/collector/captures/
+
+# Storybook build output
+packages/ui/storybook-static/

@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <title>ISA Platform</title>
+    <script>
+      // Set the theme before anything paints, so dark mode never flashes light first (guide chapter 17).
+      (function () {
+        var mode = 'system';
+        try {
+          mode = localStorage.getItem('theme') || 'system';
+        } catch (e) {}
+        var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

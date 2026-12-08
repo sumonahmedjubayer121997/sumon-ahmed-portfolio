@@ -212,6 +212,69 @@ to run against a database holding any real data, and the scheduled collector ref
 TypeScript 5.9, not the newer 7.0 native compiler, because typescript-eslint's type-aware rules (the
 no-floating-promises rule in particular) target the 5.x compiler API. Revisit when typescript-eslint supports 7.
 
+## D-020 · 2026-12-08 · The design brief (_draft; replace with your own references_)
+
+The guide's analysis of five reference interfaces (three light mobile investing apps, two dark analytical dashboards)
+is adopted as a starting point. Step 21 asks you to collect five interfaces **you** admire and redo the analysis;
+until then, this is the brief every design decision is tested against:
+
+> A light, restrained, off-white interface with one non-semantic accent, orange. Green and red are reserved for
+> performance and mean nothing else. A serif is used once per screen. Section markers are letterspaced uppercase
+> micro-labels. Cards have fixed heights and carry their own sparklines. Each screen has one hero figure answering
+> one question. Depth comes from surface inversion, not shadow. Motion only between states.
+
+Taken from the dark dashboards: the single-number verdict, dense stat rows, risk as a labelled list, several panels on
+one time axis. Taken from the light apps: the whole visual language. Deliberately absent, as in all five references:
+pie charts, dual axes, a number on every data point, gridlines on sparklines, and visible shadow.
+
+To redo it: for each of your five references, list what it puts on screen and, separately, how it looks; then what
+they share, where they split and what none of them do. Rewrite the quoted brief in your own words.
+
+## D-021 · 2026-12-08 · Corrections to the guide's palette, found by validating it
+
+The guide says to run its palette through a contrast and colour-blindness validator before shipping, because
+removing orange from a validated sequence breaks its guarantee. `packages/ui/src/tokens.test.ts` now does that on
+every test run (WCAG contrast; Machado 2009 simulation of protan, deutan and tritan vision; OKLab distance). The
+guide's values failed 15 checks. Changes, each as small as the check allowed:
+
+- **Series order and four shades.** In dark mode, the guide's slots 2 and 4 (aqua, magenta) were indistinguishable
+  for deuteranopes (ΔE 0.4) and slots 1 and 3 (blue, violet) for protanopes (1.4). The new order is blue, magenta,
+  violet, aqua, then yellow, green, red; the first four shades were adjusted in lightness (hue moved at most 10°).
+  The worst pair among the first four is now ΔE 12.0 in light mode (was 4.4) and 17.2 in dark (was 0.4), for all
+  four kinds of vision. Red and green stay in slots 6 and 7, so a two-line chart never looks like gain and loss,
+  and yellow left the first four because it sat 6.6 from the orange accent.
+- **Slots that still need direct labels:** light-mode slots 2 (magenta, 2.6:1) and 5 (yellow, 2.1:1).
+  `SERIES_NEEDS_DIRECT_LABEL` lists them and the test fails if the list and the contrast disagree.
+- **Focus ring:** the orange accent is 2.4:1 on white, below the 3:1 a focus indicator needs. New `--focus` token:
+  the deep accent (6.6:1) in light mode, the accent in dark. The selected-tab marker uses it too.
+- **Text on the accent:** new `--on-accent`; white on the orange is 2.4:1, dark ink is 7.1:1.
+- **`--up`** darkened slightly (4.44:1 on its pill background, now 4.7) and **`--warn`** darkened (3.6:1 on white,
+  now 5.1). Dark-mode semantic values were already fine.
+- **`--ink-tertiary`** fails text contrast in both themes (the guide notes this). It is kept for decoration and
+  disabled controls only; `npm run lint` fails if it is used as a text colour anywhere else.
+- **Added:** sequential and diverging scales (the guide describes them but gives no values), checked for
+  lightness order and a grey midpoint; fixed-height and layout tokens (`--h-*`, `--grid-min`, `--content-max`).
+
+## D-022 · 2026-12-08 · How the design system is styled
+
+- `packages/ui` ships plain CSS that uses only tokens (`tokens.css`, `base.css`, `components.css`), so a component
+  cannot contain an off-scale value. Base and components sit in the cascade layers Tailwind uses, so utilities in
+  the app can override them.
+- Apps use Tailwind v4 through `@isa/ui/theme.css`, with the default palette switched off: only token colours
+  exist. `scripts/check-tokens.mjs` (part of `npm run lint`) rejects colour literals outside `tokens.css`, the
+  tertiary ink as text, literal lengths in CSS, and spacing utilities outside the nine-value set.
+- Fonts are self-hosted (Inter Variable, Instrument Serif); nothing loads from a third-party font service.
+- Dark mode follows the system unless chosen; an inline script in `index.html` sets it before the first paint.
+
+## D-023 · 2026-12-08 · Component library scope in Phase 2
+
+Built in Storybook with all four states (loading, empty, error, ready) where they apply: tokens, card, tile,
+divider, stat tile, skeleton, empty and error states, sparkline, delta pill, badge, status dot, button,
+segmented control, tabs, chip, tooltip, disclosure, animated hero figure, and the page shell (bottom tab bar under
+640px, sidebar over 1024px). Deliberately deferred, as the guide advises: the **data table** until it can be wired
+to live API data (Phase 3), and the **chart primitives** (Phase 4). `npm run test:a11y` checks every story in
+both themes at phone width with axe (WCAG 2.2 AA) and fails if a loading state moves any card.
+
 ## Open questions for Sumon
 
 Needed before the step named. Nothing here should be guessed.
@@ -227,4 +290,5 @@ Needed before the step named. Nothing here should be guessed.
 | Supabase or Neon, then a database URL saved as a secret                                                                                                                               | Before Gate 1 |
 | A read-only Trading 212 API key and secret, saved as secrets (never pasted in chat)                                                                                                   | Before Gate 1 |
 | Price data source (D-011)                                                                                                                                                             | Before Gate 1 |
+| Collect five reference interfaces and rewrite the design brief (D-020)                                                                                                                | Any time      |
 | Confirm Telegram for notifications (D-010)                                                                                                                                            | Step 47       |

@@ -1,0 +1,46 @@
+/*
+ * Tailwind v4 theme for apps that use Tailwind (apps/web). It exposes the tokens and nothing else: the default
+ * colour palette is switched off, so `text-red-500` does not exist and every colour comes from tokens.css.
+ * Spacing utilities are multiples of 4px; scripts/check-tokens.mjs allows only the nine-value set
+ * (1, 2, 3, 4, 5, 6, 8, 12, 16 = 4 to 64px).
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--surface-sunken);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-on-accent: var(--on-accent);
+  --color-up: var(--up);
+  --color-up-wash: var(--up-wash);
+  --color-down: var(--down);
+  --color-down-wash: var(--down-wash);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+
+  --spacing: 4px;
+
+  --radius-*: initial;
+  --radius-card: var(--r-card);
+  --radius-tile: var(--r-tile);
+  --radius-pill: var(--r-pill);
+  --radius-bar: var(--r-bar);
+
+  --shadow-*: initial;
+  --shadow-card: var(--shadow-card);
+
+  --breakpoint-*: initial;
+  --breakpoint-md: 640px;
+  --breakpoint-lg: 1024px;
+}

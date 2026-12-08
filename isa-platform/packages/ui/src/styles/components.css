@@ -1,0 +1,553 @@
+/*
+ * The component library's styles. Values come only from tokens.css (scripts/check-tokens.mjs enforces it);
+ * the only literal lengths allowed are hairlines (1px), the sparkline stroke (1.5px), focus widths (2px) and
+ * breakpoints inside media queries, which cannot read custom properties.
+ */
+
+/* ---------- layout ---------- */
+
+.isa-shell {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.isa-skip {
+  position: absolute;
+  left: var(--s-4);
+  top: var(--s-3);
+  z-index: 10;
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.isa-skip:focus-visible {
+  transform: none;
+}
+
+.isa-shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--h-target);
+  font-weight: 600;
+}
+.isa-shell__mark {
+  width: var(--s-3);
+  height: var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
+
+.isa-shell__main {
+  padding: var(--s-4) var(--s-4) calc(var(--tabbar-h) + var(--s-6));
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+.isa-shell__main:focus {
+  outline: none; /* focused programmatically by the skip link; the content itself is not a control */
+}
+
+.isa-nav {
+  display: flex;
+  gap: var(--s-1);
+}
+.isa-nav__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--h-target);
+  min-width: var(--h-target);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-tile);
+  color: var(--ink-secondary);
+  text-decoration: none;
+  font-size: var(--size-caption);
+  font-weight: 500;
+}
+.isa-nav__link:hover {
+  color: var(--ink);
+  background: var(--surface-sunken);
+}
+.isa-nav__link[aria-current='page'] {
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+}
+
+/* Under 640px: one column, a bottom tab bar. */
+.isa-shell__sidebar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 5;
+  height: var(--tabbar-h);
+  padding: var(--s-2) var(--s-2);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.isa-shell__sidebar .isa-shell__brand {
+  display: none;
+}
+.isa-shell__sidebar .isa-nav {
+  justify-content: space-around;
+}
+.isa-shell__sidebar .isa-nav__link {
+  flex: 1;
+  padding: 0 var(--s-1);
+}
+
+@media (min-width: 640px) {
+  .isa-shell__main {
+    padding: var(--s-6) var(--s-6) calc(var(--tabbar-h) + var(--s-7));
+  }
+}
+
+/* Over 1024px: sidebar navigation, content capped. */
+@media (min-width: 1024px) {
+  .isa-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  }
+  .isa-shell__sidebar {
+    position: sticky;
+    inset: 0 auto auto 0;
+    height: 100vh;
+    padding: var(--s-6) var(--s-4);
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .isa-shell__sidebar .isa-shell__brand {
+    display: flex;
+    margin-bottom: var(--s-6);
+    padding: 0 var(--s-3);
+  }
+  .isa-shell__sidebar .isa-nav {
+    flex-direction: column;
+  }
+  .isa-shell__sidebar .isa-nav__link {
+    justify-content: flex-start;
+    font-size: var(--size-body);
+  }
+  .isa-shell__main {
+    padding: var(--s-7);
+    width: 100%;
+  }
+}
+
+.isa-section + .isa-section {
+  margin-top: var(--s-7);
+}
+.isa-section__label {
+  display: block;
+  margin-bottom: var(--s-3);
+}
+
+/* Two or more columns from 640px. Add every card before reading any card's width (the auto-fit trap). */
+.isa-grid {
+  display: grid;
+  gap: var(--s-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .isa-grid {
+    grid-template-columns: repeat(auto-fit, minmax(var(--grid-min), 1fr));
+  }
+}
+
+/* ---------- surfaces ---------- */
+
+/* Depth by inversion: white card on an off-white page, a hairline, at most one very soft shadow. */
+.isa-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.isa-card--stat {
+  height: var(--h-stat);
+}
+.isa-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.isa-tile {
+  padding: var(--s-3);
+  background: var(--surface-sunken);
+  border-radius: var(--r-tile);
+}
+
+.isa-divider {
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--line);
+}
+
+/* ---------- states ---------- */
+
+.isa-skeleton {
+  display: block;
+  border-radius: var(--r-tile);
+  background: var(--surface-sunken);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .isa-skeleton {
+    animation: isa-pulse 1.6s var(--ease) infinite;
+  }
+}
+@keyframes isa-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Empty and error must look different. Empty is calm and says why nothing is here; error carries an icon,
+   says what failed, and is announced. Neither uses red: red means a loss and nothing else. */
+.isa-state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s-1);
+  min-height: 0;
+}
+.isa-state__title {
+  font-size: var(--size-body);
+  font-weight: 500;
+}
+.isa-state__text {
+  font-size: var(--size-caption);
+  color: var(--ink-secondary);
+}
+.isa-state--error .isa-state__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.isa-state--error .isa-state__icon {
+  width: var(--s-4);
+  height: var(--s-4);
+  flex: none;
+  color: var(--warn);
+}
+
+/* ---------- pills, badges, status ---------- */
+
+/* Deltas: arrow, sign, value and a tinted background. Always the same shape. */
+.isa-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 0 var(--s-2);
+  min-height: var(--s-6);
+  border-radius: var(--r-pill);
+  font-size: var(--size-caption);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--surface-sunken);
+  color: var(--ink-secondary);
+}
+.isa-pill--up {
+  background: var(--up-wash);
+  color: var(--up);
+}
+.isa-pill--down {
+  background: var(--down-wash);
+  color: var(--down);
+}
+.isa-pill svg {
+  width: var(--s-3);
+  height: var(--s-3);
+  flex: none;
+}
+
+.isa-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 0 var(--s-2);
+  min-height: var(--s-6);
+  border-radius: var(--r-pill);
+  font-size: var(--size-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--surface-sunken);
+  color: var(--ink-secondary);
+}
+.isa-badge--accent {
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+.isa-badge--up {
+  background: var(--up-wash);
+  color: var(--up);
+}
+.isa-badge--down {
+  background: var(--down-wash);
+  color: var(--down);
+}
+.isa-badge--warn {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+/* A status dot never stands alone: it always sits beside its word. */
+.isa-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--size-caption);
+  font-weight: 500;
+}
+.isa-status__dot {
+  width: var(--s-2);
+  height: var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--ink-tertiary);
+  flex: none;
+}
+.isa-status--up .isa-status__dot {
+  background: var(--up);
+}
+.isa-status--down .isa-status__dot {
+  background: var(--down);
+}
+.isa-status--warn .isa-status__dot {
+  background: var(--warn);
+}
+
+/* ---------- stat tile ---------- */
+
+.isa-stat__value {
+  font-size: var(--size-section);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--track-section);
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.isa-stat__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: auto;
+}
+
+/* ---------- sparkline ---------- */
+
+.isa-sparkline {
+  display: block;
+  width: 100%;
+  height: var(--h-sparkline);
+  overflow: visible;
+}
+.isa-sparkline path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.isa-sparkline circle {
+  fill: currentColor;
+}
+.isa-sparkline--up {
+  color: var(--up);
+}
+.isa-sparkline--down {
+  color: var(--down);
+}
+.isa-sparkline--flat {
+  color: var(--ink-secondary);
+}
+
+/* ---------- controls ---------- */
+
+.isa-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--h-target);
+  padding: 0 var(--s-5);
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  font-size: var(--size-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+.isa-button--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.isa-button--secondary {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.isa-button--ghost {
+  background: transparent;
+  color: var(--ink);
+}
+.isa-button:disabled {
+  cursor: not-allowed;
+  background: var(--surface-sunken);
+  border-color: var(--line);
+  color: var(--ink-tertiary);
+}
+
+/* Segmented control: 1M / 3M / 6M / 1Y / ALL. */
+.isa-segmented {
+  display: inline-flex;
+  padding: var(--s-1);
+  gap: var(--s-1);
+  background: var(--surface-sunken);
+  border-radius: var(--r-tile);
+}
+.isa-segmented__item {
+  min-height: calc(var(--h-target) - var(--s-2));
+  min-width: var(--h-target);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-tile);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: var(--size-caption);
+  font-weight: 600;
+  letter-spacing: var(--track-micro);
+  cursor: pointer;
+}
+.isa-segmented__item[data-state='on'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.isa-tabs__list {
+  display: flex;
+  gap: var(--s-1);
+  border-bottom: 1px solid var(--line);
+}
+.isa-tabs__trigger {
+  position: relative;
+  min-height: var(--h-target);
+  padding: 0 var(--s-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: var(--size-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+.isa-tabs__trigger[data-state='active'] {
+  color: var(--ink);
+}
+/* The selected marker uses the deep accent: the bright orange is below 3:1 against the page. */
+.isa-tabs__trigger[data-state='active']::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--s-3) -1px var(--s-3);
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--focus);
+}
+.isa-tabs__content {
+  padding-top: var(--s-4);
+}
+
+.isa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--h-target);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: var(--size-caption);
+  font-weight: 500;
+  cursor: pointer;
+}
+.isa-chip[aria-pressed='true'] {
+  border-color: var(--accent-ink);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.isa-tooltip {
+  z-index: 20;
+  max-width: 32ch;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-tile);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--size-caption);
+  line-height: 1.4;
+}
+
+/* ---------- motion ---------- */
+
+/* Disclosure: the one layout transition. Static by default; motion is added only for users who have not
+   asked for less, so the end state is correct on its own. */
+.isa-disclosure__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--h-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.isa-disclosure__chevron {
+  width: var(--s-4);
+  height: var(--s-4);
+  color: var(--ink-secondary);
+}
+.isa-disclosure__trigger[data-state='open'] .isa-disclosure__chevron {
+  transform: rotate(180deg);
+}
+.isa-disclosure__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.isa-disclosure__panel[data-state='open'] {
+  grid-template-rows: 1fr;
+}
+.isa-disclosure__inner {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .isa-disclosure__panel {
+    transition: grid-template-rows var(--dur-base) var(--ease);
+  }
+  .isa-disclosure__chevron {
+    transition: transform var(--dur-base) var(--ease);
+  }
+  .isa-button,
+  .isa-chip,
+  .isa-segmented__item,
+  .isa-tabs__trigger,
+  .isa-nav__link {
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease);
+  }
+}

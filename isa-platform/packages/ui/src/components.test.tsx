@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DeltaPill, directionOf } from './components/Pill';
+import { StatTile } from './components/StatTile';
+import { StatusDot } from './components/Badge';
+import { formatGbpCompact, formatPctAbs } from './format';
+import { ease, useAnimatedValue } from './hooks/useAnimatedValue';
+import { seriesVar } from './series';
+import { empty, failed, loading, ready, StateView } from './state';
+
+function mockReducedMotion(reduce: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: reduce && query.includes('reduce'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+beforeEach(() => mockReducedMotion(false));
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('StateView', () => {
+  const arms = {
+    loading: () => 'L',
+    empty: () => 'E',
+    error: (m: string) => `X:${m}`,
+    children: (d: number) => `R:${d}`,
+  };
+  it.each([
+    [loading, 'L'],
+    [empty, 'E'],
+    [failed('boom'), 'X:boom'],
+    [ready(7), 'R:7'],
+  ] as const)('renders exactly one arm for %o', (state, text) => {
+    const { container } = render(<StateView state={state} {...arms} />);
+    expect(container.textContent).toBe(text);
+  });
+});
+
+describe('DeltaPill', () => {
+  it('carries an explicit sign and a word, not only a colour', () => {
+    render(<DeltaPill direction="down" value="0.87%" />);
+    expect(screen.getByText('−0.87%')).toBeTruthy();
+    expect(screen.getByText('decrease of 0.87%')).toBeTruthy();
+  });
+
+  it('classifies direction with a flat band around zero', () => {
+    expect(directionOf(0.01)).toBe('up');
+    expect(directionOf(-0.01)).toBe('down');
+    expect(directionOf(0)).toBe('flat');
+  });
+});
+
+describe('StatTile', () => {
+  it('shows the period beside every delta', () => {
+    render(
+      <StatTile
+        label="Value"
+        state={ready({ value: '£96,840', delta: { direction: 'up', value: '1.24%', period: 'since yesterday' } })}
+      />,
+    );
+    expect(screen.getByText('since yesterday')).toBeTruthy();
+  });
+
+  it('marks itself busy while loading and announces errors', () => {
+    const { container, rerender } = render(<StatTile label="Value" state={loading} />);
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
+    rerender(<StatTile label="Value" state={failed('The database cannot be reached.')} />);
+    expect(screen.getByRole('alert').textContent).toContain('The database cannot be reached.');
+  });
+});
+
+describe('StatusDot', () => {
+  it('always renders its word', () => {
+    render(<StatusDot tone="warn" label="Review due" />);
+    expect(screen.getByText('Review due')).toBeTruthy();
+  });
+});
+
+describe('series slots', () => {
+  it('assigns in order and refuses a fifth series on one chart', () => {
+    expect(seriesVar(0)).toBe('var(--series-1)');
+    expect(seriesVar(3)).toBe('var(--series-4)');
+    expect(() => seriesVar(4)).toThrow(/fold the rest into "Other"/);
+  });
+});
+
+describe('formatting', () => {
+  it('shortens rather than wrapping', () => {
+    expect(formatGbpCompact(56_860)).toBe('£56.9K');
+    expect(formatGbpCompact(1_240_000)).toBe('£1.24M');
+    expect(formatGbpCompact(950)).toBe('£950');
+    expect(formatPctAbs(-0.0714)).toBe('7.14%');
+  });
+});
+
+describe('motion', () => {
+  it('uses one easing curve that starts at 0, ends at 1 and never overshoots', () => {
+    expect(ease(0)).toBeCloseTo(0, 6);
+    expect(ease(1)).toBeCloseTo(1, 6);
+    let prev = 0;
+    for (let t = 0.05; t <= 1; t += 0.05) {
+      const y = ease(t);
+      expect(y).toBeGreaterThanOrEqual(prev);
+      expect(y).toBeLessThanOrEqual(1 + 1e-9);
+      prev = y;
+    }
+  });
+
+  it('jumps straight to the new value under prefers-reduced-motion', () => {
+    mockReducedMotion(true);
+    const { result, rerender } = renderHook(({ v }) => useAnimatedValue(v, 400), { initialProps: { v: 100 } });
+    rerender({ v: 200 });
+    expect(result.current).toBe(200);
+  });
+
+  it('animates through intermediate values when the value changes, and stays still when it does not', () => {
+    let now = 0;
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const { result, rerender } = renderHook(({ v }) => useAnimatedValue(v, 400), { initialProps: { v: 100 } });
+
+    rerender({ v: 100 });
+    expect(frames).toHaveLength(0); // an unchanged refresh schedules nothing
+
+    rerender({ v: 200 });
+    act(() => {
+      now = 200;
+      frames.shift()!(now);
+    });
+    expect(result.current).toBeGreaterThan(100);
+    expect(result.current).toBeLessThan(200);
+    act(() => {
+      now = 400;
+      frames.shift()!(now);
+    });
+    expect(result.current).toBe(200);
+    vi.unstubAllGlobals();
+  });
+});

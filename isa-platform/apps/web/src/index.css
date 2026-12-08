@@ -1,0 +1,4 @@
+/* The design system first, then Tailwind restricted to its tokens (no default palette, nine spacing values). */
+@import 'tailwindcss';
+@import '@isa/ui/theme.css';
+@import '@isa/ui/styles.css';

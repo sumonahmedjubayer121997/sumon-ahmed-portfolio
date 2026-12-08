@@ -4,3 +4,4 @@ package-lock.json
 *.tsbuildinfo
 apps/collector
 db/migrations
+packages/ui/storybook-static

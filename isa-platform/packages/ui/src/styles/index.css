@@ -1,0 +1,11 @@
+/*
+ * Everything a consumer needs, in order: fonts, tokens, base, components.
+ * Base and components live in the same cascade layers Tailwind uses, so a utility class in an application
+ * (mb-6, text-ink-secondary) can override them. Unlayered rules would beat every utility regardless of order.
+ */
+@layer theme, base, components, utilities;
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource/instrument-serif/latin-400.css';
+@import './tokens.css';
+@import './base.css' layer(base);
+@import './components.css' layer(components);
