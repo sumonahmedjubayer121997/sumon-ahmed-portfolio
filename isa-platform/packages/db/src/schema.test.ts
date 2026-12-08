@@ -32,10 +32,11 @@ describe.skipIf(!hasTestDatabase)('schema (real Postgres)', () => {
     it('rolls back and re-applies cleanly', async () => {
       const scratch = await createTestDatabase();
       try {
+        expect(await migrateDown(scratch.sql)).toBe('0002_journal_reconsideration');
         expect(await migrateDown(scratch.sql)).toBe('0001_initial');
         const [t] = await scratch.sql`select to_regclass('public.prices') as t`;
         expect(t!.t).toBeNull();
-        expect(await migrateUp(scratch.sql)).toEqual(['0001_initial']);
+        expect(await migrateUp(scratch.sql)).toEqual(['0001_initial', '0002_journal_reconsideration']);
       } finally {
         await scratch.drop();
       }

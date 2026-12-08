@@ -19,3 +19,9 @@ One line per session: what was done, and the single next concrete action.
   themes with no violations and no layout shift; animated hero figure and disclosure gated on reduced motion.
   **Next:** Phase 3 (shell, routing, the seven screens) against the sample data, while waiting on Gate 1's
   credentials; and Sumon redoes the reference analysis for the brief.
+- **2026-12-08** · Phase 3 built (steps 28 to 33): router, query keys, per-card error boundaries, stale banner,
+  sign-in; all seven screens plus Settings; the watchlist endpoint and the write endpoints (journal, reconsider,
+  review, policy, watchlist) with migration 0002; trading-day ranges; filters, sort and cross-filtering in the
+  URL; forms that validate on blur and save explicitly. Live checks: axe clean on every screen, URL state survives
+  a fresh browser, a broken endpoint degrades card by card. 197 TypeScript and 35 Python tests pass.
+  **Next:** Gate 2 (a stranger and a stopwatch), then Phase 4 (charts) while waiting on Gate 1's credentials.

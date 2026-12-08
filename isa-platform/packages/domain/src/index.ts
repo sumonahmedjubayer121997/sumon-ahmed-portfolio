@@ -10,4 +10,6 @@ export * from './indicators';
 export * from './policy';
 export * from './schedule';
 export * from './journal';
+export * from './ranges';
+export * from './inputs';
 export type * from './api';

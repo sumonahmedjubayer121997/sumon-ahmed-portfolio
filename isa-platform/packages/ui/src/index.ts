@@ -14,4 +14,7 @@ export { Button, type ButtonProps } from './components/Button';
 export { SegmentedControl, Tabs, Chip, Tooltip } from './components/Controls';
 export { Disclosure } from './components/Disclosure';
 export { HeroFigure } from './components/HeroFigure';
-export { Shell, Section, Grid, type NavItem } from './components/Layout';
+export { Shell, Section, Grid, type NavItem, type NavLinkProps, type ShellProps } from './components/Layout';
+export { TextField, TextArea, SelectField, RadioRow } from './components/Form';
+export { Callout } from './components/Callout';
+export { DataTable, sortRows, type Column, type DataTableProps, type SortDir } from './components/DataTable';

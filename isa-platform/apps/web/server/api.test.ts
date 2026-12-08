@@ -10,6 +10,7 @@ import type {
   OverviewData,
   RiskData,
   AllocationData,
+  WatchlistData,
 } from '@isa/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { computeAll } from '../../compute/src/compute';
@@ -192,13 +193,19 @@ describe.skipIf(!hasTestDatabase)('API (real Postgres)', () => {
       const { data } = await body<ApiResponse<HoldingDetailData>>(res);
       expect(data.instrument.ticker).toBe('CORE');
       expect(data.position?.quantity).toBe(700);
-      expect(data.prices.length).toBeGreaterThan(55);
-      expect(data.prices.length).toBeLessThan(70);
+      expect(data.prices).toHaveLength(63); // three months is 63 trading days, not 92 calendar days
       expect(data.prices.at(-1)!.sma200).not.toBeNull();
       expect(data.positionHistory).toEqual([{ date: '2026-12-07', quantity: 700 }]);
 
       const bad = await endpoints.holdingDetail(get('/api/holdings/CORE?range=2W'), ctxFor(db.sql));
       expect(bad.status).toBe(400);
+    });
+
+    it('ALL starts when the holding was first held, not at the start of the price history', async () => {
+      const res = await endpoints.holdingDetail(get('/api/holdings/CORE?range=ALL'), ctxFor(db.sql));
+      const { data } = await body<ApiResponse<HoldingDetailData>>(res);
+      expect(data.heldSince).toBe('2026-12-07');
+      expect(data.prices.every((p) => p.date >= '2026-12-07')).toBe(true);
     });
 
     it('risk: contributions sum to one and expected shortfall is in pounds', async () => {
@@ -213,7 +220,9 @@ describe.skipIf(!hasTestDatabase)('API (real Postgres)', () => {
       const { data } = await body<ApiResponse<AllocationData>>(
         await endpoints.allocation(get('/api/allocation'), ctxFor(db.sql)),
       );
-      expect(data.policy?.rebalanceBand).toBe(0.05);
+      expect(data.policy?.limits.rebalanceBand).toBe(0.05);
+      expect(data.policy?.targets).toHaveLength(3);
+      expect(data.pending).toEqual([]);
       expect(data.byInstrument).toHaveLength(3);
       expect(data.byTheme.map((t) => t.theme).sort()).toEqual(['Core index', 'Growth', 'Income']);
     });
@@ -226,6 +235,215 @@ describe.skipIf(!hasTestDatabase)('API (real Postgres)', () => {
       expect(data.reviewsDue).toEqual([
         { entryId: data.entries[0]!.id, ticker: 'WILD', due: '2026-12-10', which: '6m' },
       ]);
+    });
+  });
+
+  describe('writes', () => {
+    let db: TestDatabase;
+    beforeAll(async () => {
+      db = await createTestDatabase();
+      await loadFixturePortfolio(db.sql, FIXTURE_PORTFOLIO, 300);
+      await computeAll(db.sql, { codeVersion: 'computed-v1' });
+    });
+    afterAll(() => db?.drop());
+
+    const send = (method: string, path: string, payload: unknown, now = FRESH, signedIn = true) => {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (signedIn) headers.cookie = createSessionCookie(env.SESSION_SECRET, now).split(';')[0]!;
+      const url = new URL(`http://localhost${path}`);
+      const m = /^\/api\/(?:journal\/(\d+)|watchlist\/([^/]+))/.exec(url.pathname);
+      if (m?.[1]) url.searchParams.set('id', m[1]);
+      if (m?.[2]) url.searchParams.set('ticker', m[2]);
+      return new Request(url, { method, headers, body: JSON.stringify(payload) });
+    };
+
+    it('refuses writes without a session', async () => {
+      const res = await endpoints.policy(send('POST', '/api/policy', {}, FRESH, false), ctxFor(db.sql));
+      expect(res.status).toBe(401);
+    });
+
+    it('refuses a body that is not JSON', async () => {
+      const req = new Request('http://localhost/api/journal', {
+        method: 'POST',
+        headers: {
+          cookie: createSessionCookie(env.SESSION_SECRET, FRESH).split(';')[0]!,
+          'content-type': 'text/plain',
+        },
+        body: 'thesis=hi',
+      });
+      expect((await endpoints.journal(req, ctxFor(db.sql))).status).toBe(400);
+    });
+
+    it('watchlist: add, see how near the price is, and remove', async () => {
+      const empty = await body<ApiResponse<WatchlistData>>(
+        await endpoints.watchlist(get('/api/watchlist'), ctxFor(db.sql)),
+      );
+      expect(empty.meta.notice?.code).toBe('NO_DATA');
+      expect(empty.data.candidates.map((c) => c.ticker)).toEqual(['CALM', 'CORE', 'WILD']);
+
+      const bad = await endpoints.watchlistItem(
+        send('PUT', '/api/watchlist/WILD', { intrinsicValue: 120, mosTarget: 0.95 }),
+        ctxFor(db.sql),
+      );
+      expect(bad.status).toBe(400);
+
+      const ok = await endpoints.watchlistItem(
+        send('PUT', '/api/watchlist/WILD', { intrinsicValue: 1000, mosTarget: 0.25, thesis: 'x' }),
+        ctxFor(db.sql),
+      );
+      expect(ok.status).toBe(200);
+      const after = await body<ApiResponse<WatchlistData>>(
+        await endpoints.watchlist(get('/api/watchlist'), ctxFor(db.sql)),
+      );
+      const wild = after.data.items[0]!;
+      expect(wild.maxBuyPrice).toBe(750);
+      expect(wild.near).toBe(true); // the price is far below the maximum buy price
+      expect(wild.distance).toBeLessThan(0);
+      expect(wild.lastReviewed).toBe('2026-12-07');
+
+      expect((await endpoints.watchlistItem(send('DELETE', '/api/watchlist/WILD', {}), ctxFor(db.sql))).status).toBe(
+        200,
+      );
+      expect((await endpoints.watchlistItem(send('DELETE', '/api/watchlist/WILD', {}), ctxFor(db.sql))).status).toBe(
+        404,
+      );
+    });
+
+    it('journal: a sale at emotional state 5 waits seven days, then is reconsidered once', async () => {
+      const entry = {
+        entryDate: '2026-12-07',
+        action: 'sell',
+        ticker: 'WILD',
+        thesis: 'Sold after a fall.',
+        mustBeTrue: 'a',
+        wouldProveWrong: 'b',
+        emotionalState: 5,
+      };
+      const res = await endpoints.journal(send('POST', '/api/journal', entry), ctxFor(db.sql));
+      expect(res.status).toBe(201);
+      const { data } = await body<{ data: { id: number; coolingUntil: string } }>(res);
+      expect(data.coolingUntil).toBe('2026-12-14');
+
+      const answers = { thesis: 'Still sell.', mustBeTrue: 'a2', wouldProveWrong: 'b2', decision: 'proceed' };
+      const early = await endpoints.journalReconsider(
+        send('POST', `/api/journal/${data.id}/reconsider`, answers),
+        ctxFor(db.sql),
+      );
+      expect(early.status).toBe(400);
+      expect((await body<ApiError>(early)).error.message).toContain('2026-12-14');
+
+      const later = new Date('2026-12-15T10:00:00Z');
+      const due = await body<ApiResponse<JournalData>>(
+        await endpoints.journal(get('/api/journal', later), ctxFor(db.sql, later)),
+      );
+      expect(due.data.reconsiderDue).toEqual([{ entryId: data.id, ticker: 'WILD', since: '2026-12-14' }]);
+
+      const ok = await endpoints.journalReconsider(
+        send('POST', `/api/journal/${data.id}/reconsider`, answers, later),
+        ctxFor(db.sql, later),
+      );
+      expect(ok.status).toBe(200);
+      const again = await endpoints.journalReconsider(
+        send('POST', `/api/journal/${data.id}/reconsider`, answers, later),
+        ctxFor(db.sql, later),
+      );
+      expect(again.status).toBe(400);
+
+      const after = await body<ApiResponse<JournalData>>(
+        await endpoints.journal(get('/api/journal', later), ctxFor(db.sql, later)),
+      );
+      const stored = after.data.entries.find((e) => e.id === data.id)!;
+      expect(stored.thesis).toBe('Sold after a fall.'); // the original answers are kept
+      expect(stored.reconsideration).toEqual(answers);
+      expect(after.data.reconsiderDue).toEqual([]);
+    });
+
+    it('journal: recording the 6-month review leaves the 12-month one due', async () => {
+      const entry = {
+        entryDate: '2026-06-01',
+        action: 'buy',
+        ticker: 'CALM',
+        thesis: 'Bought.',
+        mustBeTrue: 'a',
+        wouldProveWrong: 'b',
+        emotionalState: 2,
+      };
+      const { data } = await body<{ data: { id: number } }>(
+        await endpoints.journal(send('POST', '/api/journal', entry), ctxFor(db.sql)),
+      );
+      const at = new Date('2027-06-05T10:00:00Z');
+      const before = await body<ApiResponse<JournalData>>(
+        await endpoints.journal(get('/api/journal', at), ctxFor(db.sql, at)),
+      );
+      expect(before.data.reviewsDue.filter((r) => r.entryId === data.id).map((r) => r.which)).toEqual(['6m', '12m']);
+      const review = { which: '6m', outcome: 'On track.', thesisOrLuck: 'thesis' };
+      expect(
+        (await endpoints.journalReview(send('POST', `/api/journal/${data.id}/review`, review, at), ctxFor(db.sql, at)))
+          .status,
+      ).toBe(200);
+      const after = await body<ApiResponse<JournalData>>(
+        await endpoints.journal(get('/api/journal', at), ctxFor(db.sql, at)),
+      );
+      expect(after.data.reviewsDue.filter((r) => r.entryId === data.id).map((r) => r.which)).toEqual(['12m']);
+      expect(after.data.entries.find((e) => e.id === data.id)!.outcome).toContain('6-month review');
+    });
+
+    it('journal: rejects a future date and a buy without an instrument', async () => {
+      const base = { action: 'buy', thesis: 't', mustBeTrue: 'a', wouldProveWrong: 'b', emotionalState: 3 };
+      expect(
+        (
+          await endpoints.journal(
+            send('POST', '/api/journal', { ...base, entryDate: '2027-01-01', ticker: 'CALM' }),
+            ctxFor(db.sql),
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (await endpoints.journal(send('POST', '/api/journal', { ...base, entryDate: '2026-12-01' }), ctxFor(db.sql)))
+          .status,
+      ).toBe(400);
+    });
+
+    it('policy: a change cannot take effect inside fourteen days, and shows as pending until it does', async () => {
+      const policy = {
+        effectiveFrom: '2026-12-10',
+        maxPositionAtCost: 0.1,
+        maxPositionAfterGrowth: 0.15,
+        maxSector: 0.35,
+        maxSatellitesTotal: 0.4,
+        maxSatelliteCount: 5,
+        minPositionGbp: 500,
+        rebalanceBand: 0.05,
+        targets: [
+          { ticker: 'CORE', target: 0.7 },
+          { ticker: 'CALM', target: 0.15 },
+          { ticker: 'WILD', target: 0.15 },
+        ],
+      };
+      const soon = await endpoints.policy(send('POST', '/api/policy', policy), ctxFor(db.sql));
+      expect(soon.status).toBe(400);
+      expect((await body<ApiError>(soon)).error.message).toContain('2026-12-21');
+
+      const badTargets = await endpoints.policy(
+        send('POST', '/api/policy', {
+          ...policy,
+          effectiveFrom: '2026-12-21',
+          targets: [{ ticker: 'CORE', target: 0.5 }],
+        }),
+        ctxFor(db.sql),
+      );
+      expect(badTargets.status).toBe(400);
+
+      const ok = await endpoints.policy(
+        send('POST', '/api/policy', { ...policy, effectiveFrom: '2026-12-21' }),
+        ctxFor(db.sql),
+      );
+      expect(ok.status).toBe(201);
+      const alloc = await body<ApiResponse<AllocationData>>(
+        await endpoints.allocation(get('/api/allocation'), ctxFor(db.sql)),
+      );
+      expect(alloc.data.policy).toBeNull();
+      expect(alloc.data.pending.map((v) => v.effectiveFrom)).toEqual(['2026-12-21']);
     });
   });
 });

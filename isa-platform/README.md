@@ -3,10 +3,10 @@
 A personal investment instrument for one UK Stocks and Shares ISA, built by following _Building an Investment Data
 Platform_. Phase 6 adds a public data-visualisation publication fed by it.
 
-> **Status: Phases 1 and 2 built; Gate 1 not yet passed.** The data layer (schema, collector, computation, API) and
-> the design system (validated tokens, component library in Storybook) exist and are tested. Gate 1 needs real
-> credentials, a price provider and a week of unattended runs (see [Phase 1 status](#phase-1-status)). Screens come
-> next, in Phase 3.
+> **Status: Phases 1 to 3 built; Gates 1 and 2 not yet passed.** The data layer, the design system and all seven
+> screens exist and are tested. Gate 1 needs real credentials, a price provider and a week of unattended runs (see
+> [Phase 1 status](#phase-1-status)); Gate 2 needs a person who has never seen the project (see
+> [Phase 3 status](#phase-3-status)). Charts come next, in Phase 4.
 >
 > **Where this lives:** this folder is a temporary home inside the portfolio repository. The guide asks for a separate
 > repository (`isa-platform`), and this folder moves there unchanged once it exists. See D-012 in
@@ -178,6 +178,26 @@ Seven phases, fifty steps. The full plan, with a "done when" test per step, is i
 
 Browse it with `npm run storybook` (http://localhost:6006), or check it with
 `npm run build-storybook && npm run test:a11y`.
+
+## Phase 3 status
+
+| Step | What                        | Where                                                                                          |
+| ---- | --------------------------- | ---------------------------------------------------------------------------------------------- |
+| 28   | Shell, routing, state       | React Router, TanStack Query with one key factory, per-card error boundaries, stale banner     |
+| 29   | Overview                    | The verdict first; breaches as sentences (absent when none); value second; holdings; this week |
+| 30   | Holdings, holding detail    | Sortable table (sort in the URL); position in both currencies, policy, risk, history, events   |
+| 31   | Allocation, risk, watchlist | Drift by holding and theme; expected shortfall in pounds; watchlist with its form              |
+| 32   | Journal                     | Entry form, reviews due, the seven-day reconsideration beside the original answers             |
+| 33   | URL state and forms         | Range, sort and selection in the URL; cross-filtering on Risk; validate on blur, explicit save |
+| 34   | **Gate 2**                  | **Not yet run**: it needs a stranger. Instructions below                                       |
+
+Checked: axe on every screen in both themes (0 violations); a URL with sort, range and selection reproduces the same
+view in a fresh browser; a failing endpoint shows a readable error in every card and keeps navigation working.
+
+**Running Gate 2:** start the app with the sample data, sign in, open the Overview, and hand the screen to someone
+who knows nothing about the project. Ask one question, "Is anything wrong here?", and time the answer. Ten seconds
+or less, and correct (the sample portfolio has two breaches), passes. If they hesitate or ask what they are looking
+at, the fix is almost never more information on the screen.
 
 ## Running it locally
 

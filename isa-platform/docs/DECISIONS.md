@@ -275,20 +275,60 @@ segmented control, tabs, chip, tooltip, disclosure, animated hero figure, and th
 to live API data (Phase 3), and the **chart primitives** (Phase 4). `npm run test:a11y` checks every story in
 both themes at phone width with axe (WCAG 2.2 AA) and fails if a loading state moves any card.
 
+## D-024 · 2026-12-08 · One added read endpoint, and the write endpoints the forms need
+
+- **`GET /api/watchlist`** is the one read endpoint beyond the guide's six. The guide lists six endpoints but seven
+  screens, and "is anything near my maximum buy price?" is not answerable from any endpoint that describes what is
+  held. The allocation endpoint now also returns the policy's limits, targets and pending versions, so Settings
+  needs no endpoint of its own.
+- **Writes**, for the three screens the guide says have forms: `POST /api/journal`, `POST /api/journal/:id/reconsider`,
+  `POST /api/journal/:id/review`, `POST /api/policy`, `PUT` and `DELETE /api/watchlist/:ticker`. Each is validated
+  twice with the same Zod schema (`packages/domain/src/inputs.ts`): on blur in the form, and again on the server.
+- Writes accept only `application/json`, which a cross-site form cannot send without a preflight; with the
+  `sameSite=strict` session cookie, that is the CSRF defence.
+- A policy is never edited: a new version is proposed, and the 14-day cooling period is checked in the API (with a
+  readable message naming the earliest date) as well as by the database constraint.
+- Migration 0002 stores the journal's reconsideration beside the original answers, and review completion per
+  review, so recording the 6-month review does not hide the 12-month one.
+
+## D-025 · 2026-12-08 · Price ranges count trading days; ALL means since first held
+
+Corrected from Phase 1, which used calendar days. Following the guide (chapter 19): 1M is the last 21 trading days,
+3M 63, 6M 126, 1Y 252, 5Y 1,260, so a window keeps its length across holidays. `ALL` (renamed from `MAX`) starts
+on the date the instrument was first held (earliest transaction or snapshot): five years of price for a holding
+bought in March would imply a return that was never earned. A watched instrument that was never held shows its full
+history.
+
+## D-026 · 2026-12-08 · Phase 3 interface decisions
+
+- **Charts are Phase 4.** Until then the holding detail shows an interim sparkline with the range's high, low and
+  moving averages, plus the full table view; allocation, risk and correlation are tables. Every chart in Phase 4
+  keeps these tables as its accessible equivalent.
+- **Policy statuses are never green or red.** "Within band", "In policy" and drift are policy facts, not
+  performance: neutral when fine, warning colour when not.
+- **Seven screens on a phone:** the bottom tab bar scrolls sideways and keeps the current screen in view, rather
+  than hiding screens behind a "More" menu.
+- **The stale banner** reads the freshest `meta` among cached queries, so it reflects whatever the current screen
+  loaded. The journal is written by hand, so it never reports stale.
+- **Settings' policy preview** separates breaches a change would create from ones that already exist, using the same
+  `evaluatePolicy` the compute job runs.
+- **Bundle:** 160 KB gzipped initial JavaScript (budget N3: 250 KB); Risk and Holding detail load on demand.
+
 ## Open questions for Sumon
 
 Needed before the step named. Nothing here should be guessed.
 
-| Question                                                                                                                                                                              | Needed by     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| Create the `isa-platform` repository on GitHub (empty) and move this folder there (D-012)                                                                                             | Before Gate 1 |
-| Rewrite "What it is for" and "What it will never do" in your own words                                                                                                                | Any time      |
-| Keep or cut each requirement (README, Cuts)                                                                                                                                           | Any time      |
-| Your policy limits, as percentages: max position at cost, max position after growth, max sector, max satellites in total, max satellite count, minimum position (£), rebalancing band | Before Gate 1 |
-| Target weight for each holding, and which are core and which are satellites                                                                                                           | Before Gate 1 |
-| Confirm the core–satellite semantics (D-016)                                                                                                                                          | Before Gate 1 |
-| Supabase or Neon, then a database URL saved as a secret                                                                                                                               | Before Gate 1 |
-| A read-only Trading 212 API key and secret, saved as secrets (never pasted in chat)                                                                                                   | Before Gate 1 |
-| Price data source (D-011)                                                                                                                                                             | Before Gate 1 |
-| Collect five reference interfaces and rewrite the design brief (D-020)                                                                                                                | Any time      |
-| Confirm Telegram for notifications (D-010)                                                                                                                                            | Step 47       |
+| Question                                                                                                                                                                              | Needed by      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Create the `isa-platform` repository on GitHub (empty) and move this folder there (D-012)                                                                                             | Before Gate 1  |
+| Rewrite "What it is for" and "What it will never do" in your own words                                                                                                                | Any time       |
+| Keep or cut each requirement (README, Cuts)                                                                                                                                           | Any time       |
+| Your policy limits, as percentages: max position at cost, max position after growth, max sector, max satellites in total, max satellite count, minimum position (£), rebalancing band | Before Gate 1  |
+| Target weight for each holding, and which are core and which are satellites                                                                                                           | Before Gate 1  |
+| Confirm the core–satellite semantics (D-016)                                                                                                                                          | Before Gate 1  |
+| Supabase or Neon, then a database URL saved as a secret                                                                                                                               | Before Gate 1  |
+| A read-only Trading 212 API key and secret, saved as secrets (never pasted in chat)                                                                                                   | Before Gate 1  |
+| Price data source (D-011)                                                                                                                                                             | Before Gate 1  |
+| Gate 2: show the Overview to someone new and time the answer to "Is anything wrong here?"                                                                                             | Before Phase 4 |
+| Collect five reference interfaces and rewrite the design brief (D-020)                                                                                                                | Any time       |
+| Confirm Telegram for notifications (D-010)                                                                                                                                            | Step 47        |

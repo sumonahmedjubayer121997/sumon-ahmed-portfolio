@@ -5,7 +5,8 @@ import { DeltaPill } from '../components/Pill';
 const meta: Meta = { title: 'Components/Pills and badges' };
 export default meta;
 
-/** Print this in greyscale: every meaning must survive, because it is carried by arrows, signs and words. */
+/** Print this in greyscale: every meaning must survive, because it is carried by arrows, signs and words.
+ * Green and red mean gain and loss only; a policy status such as "Within band" stays neutral or warns. */
 export const Deltas: StoryObj = {
   render: () => (
     <div style={{ display: 'flex', gap: 'var(--s-3)', flexWrap: 'wrap' }}>
@@ -23,8 +24,9 @@ export const Badges: StoryObj = {
       <Badge>Core</Badge>
       <Badge tone="accent">Selected</Badge>
       <Badge tone="warn">2 breaches</Badge>
-      <Badge tone="up">Within band</Badge>
-      <Badge tone="down">Outside band</Badge>
+      <Badge>Within band</Badge>
+      <Badge tone="up">Gain</Badge>
+      <Badge tone="down">Loss</Badge>
     </div>
   ),
 };
@@ -32,10 +34,10 @@ export const Badges: StoryObj = {
 export const StatusDots: StoryObj = {
   render: () => (
     <div style={{ display: 'flex', gap: 'var(--s-5)', flexWrap: 'wrap' }}>
-      <StatusDot tone="up" label="In policy" />
+      <StatusDot label="In policy" />
       <StatusDot tone="warn" label="Review due" />
       <StatusDot tone="down" label="Breach" />
-      <StatusDot label="No data" />
+      <StatusDot tone="up" label="Up today" />
     </div>
   ),
 };

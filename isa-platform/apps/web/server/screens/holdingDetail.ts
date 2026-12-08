@@ -1,22 +1,21 @@
-import { sma, type ApiResponse, type HoldingDetailData, type PriceRange } from '@isa/domain';
+import {
+  isPriceRange,
+  PRICE_RANGES,
+  RANGE_TRADING_DAYS,
+  sma,
+  type ApiResponse,
+  type HoldingDetailData,
+  type PriceRange,
+} from '@isa/domain';
 import type { Sql } from '@isa/db';
 import { HttpError } from '../http';
 import { buildMeta, loadProvenance } from '../meta';
 import { loadHoldingRows } from './holdingRows';
 
-const RANGE_DAYS: Record<PriceRange, number | null> = {
-  '1M': 31,
-  '3M': 92,
-  '6M': 183,
-  '1Y': 366,
-  '5Y': 1827,
-  MAX: null,
-};
-
 export function parseRange(value: string | null): PriceRange {
   if (value === null) return '1Y';
-  if (value in RANGE_DAYS) return value as PriceRange;
-  throw new HttpError('BAD_REQUEST', `range must be one of ${Object.keys(RANGE_DAYS).join(', ')}`);
+  if (isPriceRange(value)) return value;
+  throw new HttpError('BAD_REQUEST', `range must be one of ${PRICE_RANGES.join(', ')}`);
 }
 
 /** "What is this position, and what changed?" */
@@ -56,18 +55,24 @@ export async function getHoldingDetail(
   const closes = all.map((r) => r.close);
   const sma50 = sma(closes, 50);
   const sma200 = sma(closes, 200);
-  const days = RANGE_DAYS[range];
-  const from = days === null || !all.length ? null : shiftDate(all.at(-1)!.date, -days);
-  const prices = all
-    .map((r, i) => ({
-      date: r.date,
-      close: r.close,
-      closeGbp: r.close_gbp,
-      sma50: sma50[i] ?? null,
-      sma200: sma200[i] ?? null,
-      source: r.source,
-    }))
-    .filter((r) => from === null || r.date >= from);
+  // ALL starts when the holding was first held: five years of price for a holding bought in March would imply a
+  // return that was never earned. Other ranges count trading days (price rows), not calendar days.
+  const [held] = await sql<{ since: string | null }[]>`
+    select least(
+      (select min(trade_date) from transactions where instrument_id = ${id}),
+      (select min((captured_at at time zone 'Europe/London')::date) from position_snapshots where instrument_id = ${id})
+    )::text as since`;
+  const heldSince = held?.since ?? null;
+  const rows = all.map((r, i) => ({
+    date: r.date,
+    close: r.close,
+    closeGbp: r.close_gbp,
+    sma50: sma50[i] ?? null,
+    sma200: sma200[i] ?? null,
+    source: r.source,
+  }));
+  const sessions = RANGE_TRADING_DAYS[range];
+  const prices = sessions !== null ? rows.slice(-sessions) : heldSince ? rows.filter((r) => r.date >= heldSince) : rows;
 
   const positionHistory = await sql<{ date: string; quantity: number }[]>`
     select distinct on (day) day::text as date, quantity::float8 as quantity
@@ -104,16 +109,11 @@ export async function getHoldingDetail(
       },
       position: position ?? null,
       range,
+      heldSince,
       prices,
       positionHistory: [...positionHistory],
       events: [...events],
     },
     meta: buildMeta(p, now, buildVersion, prices.length === 0 && !position),
   };
-}
-
-function shiftDate(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
 }

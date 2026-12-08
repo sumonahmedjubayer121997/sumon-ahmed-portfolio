@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import tailwindcss from '@tailwindcss/vite';
@@ -6,24 +8,50 @@ import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 
 const envDir = fileURLToPath(new URL('../..', import.meta.url));
 
-/** Which file in api/ serves a path, mirroring Vercel's file-system routing. */
-function apiFile(pathname: string): string | null {
-  const parts = pathname
+const apiRoot = fileURLToPath(new URL('./', import.meta.url));
+
+/**
+ * Which file in api/ serves a path, and its [param] values, mirroring Vercel's file-system routing: a literal
+ * file or folder wins over a [param] one, and a folder's index.ts serves the folder itself.
+ */
+export function resolveApi(pathname: string): { file: string; params: Record<string, string> } | null {
+  const segments = pathname
     .replace(/^\/api\/?/, '')
     .split('/')
-    .filter(Boolean);
-  if (parts.length === 1) return parts[0] === 'holdings' ? '/api/holdings/index.ts' : `/api/${parts[0]}.ts`;
-  if (parts.length === 2 && parts[0] === 'holdings') return '/api/holdings/[ticker].ts';
-  return null;
+    .filter(Boolean)
+    .map(decodeURIComponent);
+  const params: Record<string, string> = {};
+  let dir = join(apiRoot, 'api');
+  const bracket = (names: string[], suffix: string) => names.find((n) => /^\[\w+\]/.test(n) && n.endsWith(suffix));
+  for (const [i, seg] of segments.entries()) {
+    if (!existsSync(dir)) return null;
+    const names = readdirSync(dir);
+    const last = i === segments.length - 1;
+    if (last && names.includes(`${seg}.ts`)) return { file: join(dir, `${seg}.ts`), params };
+    if (names.includes(seg) && statSync(join(dir, seg)).isDirectory()) {
+      dir = join(dir, seg);
+    } else {
+      const file = last ? bracket(names, '].ts') : undefined;
+      const folder = bracket(names, ']');
+      const name = file ?? folder;
+      if (!name) return null;
+      params[name.slice(1, name.indexOf(']'))] = seg;
+      if (file) return { file: join(dir, file), params };
+      dir = join(dir, folder!);
+    }
+  }
+  return existsSync(join(dir, 'index.ts')) ? { file: join(dir, 'index.ts'), params } : null;
 }
 
-async function toRequest(req: IncomingMessage): Promise<Request> {
+async function toRequest(req: IncomingMessage, params: Record<string, string>): Promise<Request> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && chunks.length > 0;
-  return new Request(new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`), {
+  const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v); // as Vercel does for [param] segments
+  return new Request(url, {
     method: req.method ?? 'GET',
     headers,
     ...(hasBody ? { body: Buffer.concat(chunks) } : {}),
@@ -52,14 +80,14 @@ function apiFunctions(): Plugin {
       server.middlewares.use((req, res, next) => {
         const pathname = (req.url ?? '').split('?')[0] ?? '';
         if (!pathname.startsWith('/api')) return next();
-        const file = apiFile(pathname);
+        const route = resolveApi(pathname);
         void (async () => {
           try {
-            if (!file) throw Object.assign(new Error('Not found'), { status: 404 });
-            const mod = (await server.ssrLoadModule(file)) as Record<string, (r: Request) => Promise<Response>>;
+            if (!route) throw Object.assign(new Error('Not found'), { status: 404 });
+            const mod = (await server.ssrLoadModule(route.file)) as Record<string, (r: Request) => Promise<Response>>;
             const handler = mod[req.method ?? 'GET'];
             const response = handler
-              ? await handler(await toRequest(req))
+              ? await handler(await toRequest(req, route.params))
               : Response.json(
                   { error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } },
                   { status: 405 },

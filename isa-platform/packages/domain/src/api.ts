@@ -122,7 +122,8 @@ export interface HoldingsData {
 
 // ---------- /api/holdings/:ticker: "What is this position, and what changed?" ----------
 
-export type PriceRange = '1M' | '3M' | '6M' | '1Y' | '5Y' | 'MAX';
+/** Ranges are counted in trading days, and ALL means since the holding was first held (guide chapter 19). */
+export type PriceRange = '1M' | '3M' | '6M' | '1Y' | '5Y' | 'ALL';
 
 export interface HoldingDetailData {
   instrument: {
@@ -139,6 +140,8 @@ export interface HoldingDetailData {
   /** null when the instrument is watched or was sold, not currently held. */
   position: HoldingRow | null;
   range: PriceRange;
+  /** The first date the instrument was held (earliest transaction or snapshot), or null if never held. */
+  heldSince: string | null;
   prices: {
     date: string;
     close: number;
@@ -181,8 +184,28 @@ export interface RiskData {
 
 // ---------- /api/allocation: "Where have I drifted from target?" ----------
 
+export interface PolicyLimitsView {
+  maxPositionAtCost: number;
+  maxPositionAfterGrowth: number;
+  maxSector: number;
+  maxSatellitesTotal: number;
+  maxSatelliteCount: number;
+  minPositionGbp: number;
+  rebalanceBand: number;
+}
+
 export interface AllocationData {
-  policy: { id: number; effectiveFrom: string; rebalanceBand: number } | null;
+  /** The policy in force at the latest computation, with its limits and targets. */
+  policy: {
+    id: number;
+    proposedAt: string;
+    effectiveFrom: string;
+    note: string | null;
+    limits: PolicyLimitsView;
+    targets: { instrumentId: number; ticker: string; target: number }[];
+  } | null;
+  /** Proposed versions still inside their 14-day cooling period. */
+  pending: { id: number; proposedAt: string; effectiveFrom: string; note: string | null }[];
   byInstrument: {
     instrumentId: number;
     ticker: string;
@@ -192,6 +215,34 @@ export interface AllocationData {
     withinBand: boolean | null;
   }[];
   byTheme: { theme: string; weight: number; target: number | null }[];
+}
+
+// ---------- /api/watchlist: "Is anything near my maximum buy price?" ----------
+
+export interface WatchlistItem {
+  instrumentId: number;
+  ticker: string;
+  name: string;
+  currency: string;
+  lastClose: number | null;
+  lastCloseDate: string | null;
+  intrinsicValue: number | null;
+  mosTarget: number | null;
+  maxBuyPrice: number | null;
+  /** lastClose / maxBuyPrice - 1: negative means below the maximum buy price. Null without both figures. */
+  distance: number | null;
+  /** Within the near threshold of the maximum buy price, or below it. */
+  near: boolean;
+  lastReviewed: string | null;
+  thesis: string | null;
+}
+
+export interface WatchlistData {
+  /** "Near" means the price is within this fraction above the maximum buy price, or below it. */
+  nearThreshold: number;
+  items: WatchlistItem[];
+  /** Known instruments not yet on the watchlist, for the add form. */
+  candidates: { instrumentId: number; ticker: string; name: string }[];
 }
 
 // ---------- /api/journal: "What did I decide, and is a review due?" ----------
@@ -219,9 +270,21 @@ export interface JournalEntryView {
   thesisOrLuck: string | null;
   /** For a sale logged at emotional state 4 or 5: the date the seven-day cooling period ends. */
   coolingUntil: string | null;
+  /** When the questions were answered again after the cooling period, and those second answers. */
+  reconsideredAt: string | null;
+  reconsideration: {
+    thesis: string;
+    mustBeTrue: string;
+    wouldProveWrong: string;
+    decision: 'proceed' | 'abandon';
+  } | null;
+  review6mDoneAt: string | null;
+  review12mDoneAt: string | null;
 }
 
 export interface JournalData {
   entries: JournalEntryView[];
+  /** Cooled sales whose seven days are over and whose questions have not yet been answered again. */
+  reconsiderDue: { entryId: number; ticker: string | null; since: string }[];
   reviewsDue: { entryId: number; ticker: string | null; due: string; which: '6m' | '12m' }[];
 }
