@@ -1,0 +1,11 @@
+{
+  "name": "@isa/compute",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Computes the derived tables from raw data after every collection run.",
+  "dependencies": {
+    "@isa/db": "*",
+    "@isa/domain": "*"
+  }
+}

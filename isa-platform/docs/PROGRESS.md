@@ -6,3 +6,10 @@ One line per session: what was done, and the single next concrete action.
   definition of done) and DECISIONS D-001 to D-012. **Next:** Sumon rewrites the two README paragraphs, makes the
   requirement cuts and answers the open questions in DECISIONS.md; then create the `isa-platform` repository and move
   this folder there before step 8.
+- **2026-12-08** · Phase 1 built (steps 8 to 19): npm workspace with strict TypeScript and branded units, Zod env,
+  ESLint, CI; schema migration 0001 with the corrections in D-014; Python collector (Trading 212, Frankfurter FX,
+  trading calendars, run log, raw payloads), backfill and labelled sample seed; formula engine with known-answer and
+  property tests (found a floating-point bug in the tail size); compute job; all six API endpoints with the session
+  cookie. 94 TypeScript and 32 Python tests pass against Postgres 16. **Next:** Sumon creates the `isa-platform`
+  repository and supplies a database, a read-only Trading 212 key and a price provider; then run collect by hand,
+  check every field against the raw payload, and start the week for Gate 1.

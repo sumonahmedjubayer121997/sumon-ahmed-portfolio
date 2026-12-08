@@ -1,0 +1,16 @@
+{
+  "name": "@isa/db",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Postgres client, the migration runner and test helpers.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts",
+    "./fixtures": "./src/fixtures.ts"
+  },
+  "dependencies": {
+    "@isa/domain": "*",
+    "postgres": "^4.2.0"
+  }
+}

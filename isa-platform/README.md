@@ -3,8 +3,9 @@
 A personal investment instrument for one UK Stocks and Shares ISA, built by following _Building an Investment Data
 Platform_. Phase 6 adds a public data-visualisation publication fed by it.
 
-> **Status: Phase 0 (Decisions).** No code yet, on purpose. The guide's order is decisions, then the data layer, then
-> the design system, then the screens.
+> **Status: Phase 1 (data layer) built; Gate 1 not yet passed.** Schema, collector, computation and API exist and are
+> tested against a real Postgres. Gate 1 needs real credentials, a price provider and a week of unattended runs (see
+> [Phase 1 status](#phase-1-status)). There are still no screens, on purpose: they come after the design system.
 >
 > **Where this lives:** this folder is a temporary home inside the portfolio repository. The guide asks for a separate
 > repository (`isa-platform`), and this folder moves there unchanged once it exists. See D-012 in
@@ -146,6 +147,52 @@ Seven phases, fifty steps. The full plan, with a "done when" test per step, is i
 | 4     | 35-42 | Every chart, map and interaction                               | Two to four months        |
 | 5     | 43-48 | Tests, accessibility, security, deployment, monitoring; Gate 3 | One weekend, then ongoing |
 | 6     | 49-50 | Publication, mobile, scaling                                   | Open-ended                |
+
+## Phase 1 status
+
+| Ref | Requirement                                   | Status                                                                                          |
+| --- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| F1  | Collect positions and cash on a schedule      | Built and tested; needs a read-only Trading 212 key; fields to confirm on the first run (D-011) |
+| F2  | Daily prices for held and watched instruments | Collector, backfill and FX built; **no price provider chosen yet** (D-011)                      |
+| F3  | Policy and targets as versioned data          | Built, with the 14-day cooling constraint                                                       |
+| F4  | Weights, drift and band status on every run   | Built (`npm run compute`)                                                                       |
+| F5  | Volatility, correlation, drawdown, risk share | Built, plus expected shortfall in pounds (D-015)                                                |
+| F6  | One endpoint per screen                       | Built: overview, holdings, holdings/:ticker, risk, allocation, journal                          |
+| N6  | Ingestion idempotent                          | Tested: three identical runs write rows once                                                    |
+| N7  | Ingestion failure visible within one hour     | Every run is logged in `ingest_runs`; notifications arrive in Phase 5                           |
+| N8  | No secret in the repository or client bundle  | `.env` ignored; `npm run lint` fails on secrets in client code                                  |
+| N9  | The system cannot trade                       | The broker client sends GET requests only; the key must be read-only                            |
+
+## Running it locally
+
+Needs Node 22+, Python 3.12+ and Postgres 15+.
+
+```bash
+cp .env.example .env              # then fill in DATABASE_URL, APP_PASSWORD, SESSION_SECRET
+npm install
+python -m venv apps/collector/.venv && apps/collector/.venv/bin/pip install -r apps/collector/requirements-dev.txt
+
+npm run db:migrate                # apply the schema
+PATH=apps/collector/.venv/bin:$PATH npm run db:seed:sample   # synthetic data, labelled source = 'sample'
+npm run compute                   # derived tables
+npm run dev                       # app and API on http://localhost:5173
+```
+
+Sign in with `curl -c jar -X POST -d '{"password":"…"}' localhost:5173/api/session`, then
+`curl -b jar localhost:5173/api/overview`.
+
+Checks, as CI runs them: `npm run lint`, `npm run typecheck`, `npm test` (set `TEST_DATABASE_URL` to a Postgres
+server where the user can create databases), and in `apps/collector`: `ruff check .` and `pytest`.
+
+| Path                | What it is                                                                 |
+| ------------------- | -------------------------------------------------------------------------- |
+| `packages/domain`   | Types, branded units, every formula, policy rules, the API contract        |
+| `packages/db`       | Postgres client, migration runner, test helpers                            |
+| `db/migrations`     | Numbered SQL migrations, each with its rollback                            |
+| `apps/collector`    | Python: positions, cash, prices, FX into raw tables; backfill; sample seed |
+| `apps/compute`      | TypeScript: derived tables after every collection                          |
+| `apps/web`          | Vite + React (screens from Phase 3) and the API in `api/`                  |
+| `.github/workflows` | CI, and the scheduled collection (active once this is its own repository)  |
 
 ## Working habits
 

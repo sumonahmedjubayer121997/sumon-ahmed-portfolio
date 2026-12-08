@@ -1,0 +1,13 @@
+{
+  "name": "@isa/domain",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Types, validation schemas and every financial formula. Pure functions only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
