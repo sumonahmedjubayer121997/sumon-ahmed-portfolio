@@ -32,3 +32,10 @@ One line per session: what was done, and the single next concrete action.
   hidden table rebuilt on every click. 5ms filter change, 150 KB initial JavaScript, budget enforced in CI. 209
   TypeScript and 35 Python tests pass. **Next:** Gate 2, then Phase 5 (tests, security, deployment); Gate 1 still
   waits on the repository, database, Trading 212 key and price provider.
+- **2026-12-08** · Phase 5 built (steps 43 to 48), Gate 2 still not run: edge-case and visual tests and the one
+  end-to-end test; an accessibility audit as tests; sign-in throttling, scrubbed error tracking, dependency audits,
+  monthly integrity checks, tested backups and demo mode; a prebuilt Vercel deployment with branch-database
+  previews; health endpoint, notifications, retry and watchdog; the Gate 3 report. Found and fixed five real bugs
+  (D-028), including API functions that could never have loaded on Vercel. 246 TypeScript, 40 Python and 43
+  end-to-end checks pass. **Next:** the accounts in docs/DEPLOY.md and the one-off checks there; Gate 2; then
+  Gate 1 and the month for Gate 3.

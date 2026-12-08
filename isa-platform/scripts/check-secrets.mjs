@@ -20,7 +20,8 @@ function walk(dir) {
   }
 }
 
-const clientOnlySecrets = /T212_|BROKER|DATABASE_URL|SESSION_SECRET|APP_PASSWORD|TELEGRAM_TOKEN/;
+const clientOnlySecrets =
+  /T212_|BROKER|DATABASE_URL|SESSION_SECRET|APP_PASSWORD|TELEGRAM_(BOT_)?TOKEN|BACKUP_PASSPHRASE/;
 const secretLookingViteVar = /VITE_[A-Z0-9_]*(KEY|SECRET|TOKEN|PASSWORD|DATABASE)/;
 
 function yield_(file) {

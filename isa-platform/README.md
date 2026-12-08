@@ -3,10 +3,11 @@
 A personal investment instrument for one UK Stocks and Shares ISA, built by following _Building an Investment Data
 Platform_. Phase 6 adds a public data-visualisation publication fed by it.
 
-> **Status: Phases 1 to 4 built; Gates 1 and 2 not yet passed.** The data layer, the design system, all seven
-> screens and their charts exist and are tested. Gate 1 needs real credentials, a price provider and a week of
-> unattended runs (see [Phase 1 status](#phase-1-status)); Gate 2 needs a person who has never seen the project
-> (see [Phase 3 status](#phase-3-status)) and is overdue. Phase 5 (tests, security, deployment) comes next.
+> **Status: Phases 1 to 5 built; Gates 1, 2 and 3 not yet passed.** The data layer, the design system, the seven
+> screens and their charts, and the hardening (tests, accessibility audit, security, deployment, monitoring) exist
+> and are tested. What remains needs you: credentials and a price provider for Gate 1 (see
+> [Phase 1 status](#phase-1-status)), a stranger for Gate 2 (overdue; see [Phase 3 status](#phase-3-status)), and
+> the accounts in [docs/DEPLOY.md](docs/DEPLOY.md), then a month untouched, for Gate 3.
 >
 > **Where this lives:** this folder is a temporary home inside the portfolio repository. The guide asks for a separate
 > repository (`isa-platform`), and this folder moves there unchanged once it exists. See D-012 in
@@ -217,6 +218,23 @@ and on a shared link, reset, table view, compare and its cap, highlight, cross-f
 axe on every screen in both themes (0 violations); no tab stop inside a closed panel; no console errors. Storybook:
 49 stories in both themes, 0 failures. Decisions and departures from the guide: D-027.
 
+## Phase 5 status
+
+| Step | What                     | Where                                                                                              |
+| ---- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| 43   | Testing a numerical app  | Edge-case portfolios end to end, ingestion boundaries, visual regression, the one end-to-end test  |
+| 44   | Accessibility audit      | `tests/audit`: axe with tables open, keyboard walk, reflow, reduced motion; fixes in D-028         |
+| 45   | Security, data integrity | Sign-in throttle, scrubbed error tracking, audits, `npm run integrity`, tested backups, demo mode  |
+| 46   | Deployment               | `npm run build:vercel` (prebuilt, bundled functions, CSP), previews on Neon branches, rollback     |
+| 47   | Observability            | `/api/health`, the failing-collection banner, `npm run notify`, retry, watchdog, usage on Settings |
+| 48   | **Gate 3**               | **Not yet run**: a month untouched, then `npm run gate3`. Set-up in docs/DEPLOY.md                 |
+
+Found and fixed: a correlation that is undefined (a fund that never moves) crashed the heatmap; Postgres accepted
+NaN prices despite a positive check; no API function could have loaded on Vercel; the date field had no focus
+ring; following a link left focus behind. Checked: 246 TypeScript and 40 Python tests, 43 end-to-end and audit
+checks against the deployment artifacts, 26 visual baselines, 50 Storybook stories in both themes, and a backup
+restored into a scratch database. Decisions: D-028. What needs your accounts: [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Running it locally
 
 Needs Node 22+, Python 3.12+ and Postgres 15+.
@@ -241,18 +259,25 @@ Sign in with `curl -c jar -X POST -d '{"password":"…"}' localhost:5173/api/ses
 `curl -b jar localhost:5173/api/overview`.
 
 Checks, as CI runs them: `npm run lint`, `npm run typecheck`, `npm test` (set `TEST_DATABASE_URL` to a Postgres
-server where the user can create databases), `npm run build -w apps/web && npm run check:bundle`, and in
-`apps/collector`: `ruff check .` and `pytest`.
+server where the user can create databases), `npm run build -w apps/web && npm run check:bundle`,
+`npm run test:e2e:prod` (the end-to-end test and audit against the deployment artifacts, on a database with the
+sample data), `npm run build-storybook && npm run test:a11y && npm run test:visual`, and in `apps/collector`:
+`ruff check .` and `pytest`.
 
-| Path                | What it is                                                                 |
-| ------------------- | -------------------------------------------------------------------------- |
-| `packages/domain`   | Types, branded units, every formula, policy rules, the API contract        |
-| `packages/db`       | Postgres client, migration runner, test helpers                            |
-| `db/migrations`     | Numbered SQL migrations, each with its rollback                            |
-| `apps/collector`    | Python: positions, cash, prices, FX into raw tables; backfill; sample seed |
-| `apps/compute`      | TypeScript: derived tables after every collection                          |
-| `apps/web`          | Vite + React (screens and charts) and the API in `api/`                    |
-| `.github/workflows` | CI, and the scheduled collection (active once this is its own repository)  |
+Day to day: `npm run demo` (the app on sample data only, for screenshots), `npm run integrity`,
+`npm run notify`, `npm run db:backup` and `npm run db:restore-check -- <file>`, `npm run gate3`.
+
+| Path                | What it is                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `packages/domain`   | Types, branded units, every formula, policy rules, the API contract                             |
+| `packages/db`       | Postgres client, migration runner, test helpers                                                 |
+| `db/migrations`     | Numbered SQL migrations, each with its rollback                                                 |
+| `apps/collector`    | Python: positions, cash, prices, FX into raw tables; backfill; sample seed                      |
+| `apps/compute`      | TypeScript: derived tables, notifications, integrity checks, the Gate 3 report                  |
+| `apps/web`          | Vite + React (screens and charts) and the API in `api/`                                         |
+| `tests`             | Playwright: the end-to-end test, the accessibility audit, visual regression                     |
+| `scripts`           | Build for Vercel, bundle budget, backups, demo mode, secret and history scans                   |
+| `.github/workflows` | CI; collection, watchdog, backup, integrity and deploy (active once this is its own repository) |
 
 ## Working habits
 

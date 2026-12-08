@@ -105,7 +105,7 @@ would make this tool harmful.
 
 ## D-010 · 2026-12-08 · Notification channel (_proposed; confirm before step 47_)
 
-A Telegram bot (`TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`), because it is free, needs no email deliverability work, and
+A Telegram bot (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`), because it is free, needs no email deliverability work, and
 the guide's environment schema already allows for it. Email is the fallback.
 
 ## D-011 · 2026-12-08 · Data sources (_prices still open; decide before Gate 1_)
@@ -355,22 +355,84 @@ history.
   the zoom. A bar label could overflow a short bar; labels now go inside only when they measure as fitting.
 - **Stress scenarios** (the guide's fifth risk item) are not built: they need a choice of scenarios, below.
 
+## D-028 · 2026-12-08 · Phase 5: hardening
+
+**Testing (step 43).** The formula tests from Phase 1 already covered the worked examples and all seven invariants,
+so this step tested the places formulas meet data: edge-case portfolios end to end (one holding at 100%, a fund
+that never moves, a holding bought last week, one sold to zero), ingestion's partial failures, visual regression of
+every chart story, and one end-to-end test. Two real bugs, both fixed with tests:
+
+- A holding that never moves (a stable-NAV money-market fund) has an undefined correlation (0/0). Postgres returns
+  null; the API passed it on under a type that promised a number, and the heatmap crashed at `toFixed()`. The
+  contract now says `rho: number | null`, values are clamped to [−1, 1], and the heatmap and table show a dash
+  that explains itself.
+- Postgres's `numeric` accepts `'NaN'` and orders it above every number, so `check (close_native > 0)` let a NaN
+  price through, and `close_gbp` became NaN with it. Migration 0003 refuses NaN in every numeric column, and a
+  schema test fails if a future numeric column lacks the check.
+
+**Accessibility (step 44).** axe on every screen, both themes, desktop and phone, with every table opened; a
+scripted keyboard walk of every screen (everything reachable, focus always visible, skip link first, no trap);
+reflow at 640 and 320 px; reduced motion; greyscale; the accessibility tree of the overview. Fixed: the date field
+had no focus ring (Chrome focuses its inner segments, where `:focus-visible` never matches); following a link left
+focus on the link with no new title; a doubled "Holdings" region. A real screen reader pass is still yours to do.
+
+**Security and integrity (step 45).**
+
+- Sign-in is throttled per client in the database (ten failures in fifteen minutes), because a fixed delay does
+  nothing against parallel requests to serverless functions. Client addresses are stored only as hashes.
+- Error tracking is Sentry, off unless a DSN is set. In the browser it loads on demand (22 KB, after cutting the
+  full SDK's 149 KB to the three integrations needed); in the collector it never captures stack-frame variables.
+  Both scrub cookies, auth headers, request bodies, the user and every secret value before sending.
+- npm audit and pip-audit fail CI on high-severity issues; Dependabot batches updates weekly once the repository
+  is its own; `npm run audit:history` scanned every commit for credential-shaped strings (none).
+- A monthly integrity check reports sample rows beside real ones, runs that never finished, the broker's total
+  against ours (surfaced, never resolved by preferring one), shares that do not sum to one, gaps, and jumps that
+  look like unadjusted splits. Anything found becomes an alert.
+- Backups: weekly `pg_dump`, restored into a throwaway Postgres and queried before it is kept, then encrypted.
+  Verified locally: a dump restored and answered a query.
+- Demo mode is the sample database (`npm run demo`), labelled "Sample data" on every screen.
+
+**Deployment (step 46).** Found: no API function could load on Vercel. Vercel compiles each file separately into
+ES modules with extensionless imports (Node refuses them) and does not ship the workspace packages' TypeScript
+sources; the dev server resolved both, so it never showed. Each function is now bundled with esbuild into
+Vercel's prebuilt output format, with a Content Security Policy that hashes the one inline script from the built
+page. CI runs the end-to-end test and the audit against those artifacts. Neon rather than Supabase, for branching:
+every pull request gets a branch database and a preview. Production deploys after CI passes on `main`, migrating
+first; migrations are expand-only, so an application rollback never needs a database one.
+
+**Observability (step 47).**
+
+- `GET /api/health` is a 503 when nothing is collected, when the data is behind schedule, or after two failed
+  collections in a row; timestamps and counts only, no session.
+- Notification rules follow the guide's asymmetry: success never notifies, one failure is not news, two in a row
+  is. Collect retries a failed run once after ten minutes, so a revoked key fails twice and is reported within
+  the hour. "Data out of date" fires twelve hours past schedule, not twelve hours old, so a weekend is not an
+  alert. An hourly watchdog sends alerts even when Collect itself stops running.
+- The banner says "Collection is failing" after two failures, before the data is old enough to count as stale.
+- Self-observation: screen openings and alerts per rule, in the database, shown on Settings, never sent anywhere.
+
+**Gate 3 (step 48)** is answered by `npm run gate3`: every scheduled slot checked against the run log and the
+snapshots, and the longest time behind schedule measured. It passes when every weekday has data and the data was
+never twelve hours behind.
+
 ## Open questions for Sumon
 
 Needed before the step named. Nothing here should be guessed.
 
-| Question                                                                                                                                                                                                    | Needed by      |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Create the `isa-platform` repository on GitHub (empty) and move this folder there (D-012)                                                                                                                   | Before Gate 1  |
-| Rewrite "What it is for" and "What it will never do" in your own words                                                                                                                                      | Any time       |
-| Keep or cut each requirement (README, Cuts)                                                                                                                                                                 | Any time       |
-| Your policy limits, as percentages: max position at cost, max position after growth, max sector, max satellites in total, max satellite count, minimum position (£), rebalancing band                       | Before Gate 1  |
-| Target weight for each holding, and which are core and which are satellites                                                                                                                                 | Before Gate 1  |
-| Confirm the core–satellite semantics (D-016)                                                                                                                                                                | Before Gate 1  |
-| Supabase or Neon, then a database URL saved as a secret                                                                                                                                                     | Before Gate 1  |
-| A read-only Trading 212 API key and secret, saved as secrets (never pasted in chat)                                                                                                                         | Before Gate 1  |
-| Price data source (D-011)                                                                                                                                                                                   | Before Gate 1  |
-| Gate 2: show the Overview to someone new and time the answer to "Is anything wrong here?" (overdue: Phase 4 went ahead without it)                                                                          | Before Phase 5 |
-| Stress scenarios: which ones (for example a 2020-style equity fall, a 2022-style fall in bonds and equities together, a 10% move in sterling), and replayed from history or applied as fixed shocks (D-027) | Any time       |
-| Collect five reference interfaces and rewrite the design brief (D-020)                                                                                                                                      | Any time       |
-| Confirm Telegram for notifications (D-010)                                                                                                                                                                  | Step 47        |
+| Question                                                                                                                                                                                                    | Needed by     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Create the `isa-platform` repository on GitHub (empty) and move this folder there (D-012)                                                                                                                   | Before Gate 1 |
+| Rewrite "What it is for" and "What it will never do" in your own words                                                                                                                                      | Any time      |
+| Keep or cut each requirement (README, Cuts)                                                                                                                                                                 | Any time      |
+| Your policy limits, as percentages: max position at cost, max position after growth, max sector, max satellites in total, max satellite count, minimum position (£), rebalancing band                       | Before Gate 1 |
+| Target weight for each holding, and which are core and which are satellites                                                                                                                                 | Before Gate 1 |
+| Confirm the core–satellite semantics (D-016)                                                                                                                                                                | Before Gate 1 |
+| A Neon project (D-028 chooses Neon for branch databases), then its database URL saved as a secret                                                                                                           | Before Gate 1 |
+| A read-only Trading 212 API key and secret, saved as secrets (never pasted in chat)                                                                                                                         | Before Gate 1 |
+| Price data source (D-011)                                                                                                                                                                                   | Before Gate 1 |
+| Gate 2: show the Overview to someone new and time the answer to "Is anything wrong here?" (overdue: Phases 4 and 5 went ahead without it)                                                                   | Before Gate 3 |
+| Stress scenarios: which ones (for example a 2020-style equity fall, a 2022-style fall in bonds and equities together, a 10% move in sterling), and replayed from history or applied as fixed shocks (D-027) | Any time      |
+| Collect five reference interfaces and rewrite the design brief (D-020)                                                                                                                                      | Any time      |
+| Confirm Telegram for notifications (D-010), then create the bot and save its token and your chat id as secrets                                                                                              | Before Gate 3 |
+| The accounts in docs/DEPLOY.md: Vercel, Neon, an uptime monitor, optionally Sentry; then run the three one-off checks there                                                                                 | Before Gate 3 |
+| Ten minutes with a screen reader on the Overview (VoiceOver or NVDA): do the labels make sense?                                                                                                             | Any time      |
