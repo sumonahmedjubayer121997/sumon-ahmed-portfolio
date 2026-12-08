@@ -19,6 +19,24 @@ export const computeEnvSchema = z.object({
   CODE_VERSION: z.string().min(1).optional(),
 });
 
+/** The notifier (apps/compute/src/notify-main.ts). Telegram is optional: both values or neither (D-010). */
+export const notifyEnvSchema = z
+  .object({
+    DATABASE_URL: databaseUrl,
+    TELEGRAM_BOT_TOKEN: z
+      .string()
+      .regex(/^\d+:[\w-]{20,}$/, 'must look like 123456:ABC… from @BotFather')
+      .optional(),
+    TELEGRAM_CHAT_ID: z
+      .string()
+      .regex(/^-?\d+$/, 'must be a numeric chat id')
+      .optional(),
+  })
+  .refine((e) => Boolean(e.TELEGRAM_BOT_TOKEN) === Boolean(e.TELEGRAM_CHAT_ID), {
+    message: 'set both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or neither',
+    path: ['TELEGRAM_CHAT_ID'],
+  });
+
 /** The API functions that sit beside the web app. */
 export const apiEnvSchema = z.object({
   DATABASE_URL: databaseUrl,
@@ -28,6 +46,7 @@ export const apiEnvSchema = z.object({
 });
 
 export type ComputeEnv = z.infer<typeof computeEnvSchema>;
+export type NotifyEnv = z.infer<typeof notifyEnvSchema>;
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
 export class EnvError extends Error {

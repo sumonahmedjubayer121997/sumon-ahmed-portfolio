@@ -55,6 +55,11 @@ jobs:
       - run: npm run test:a11y
       # Every chart story against its committed screenshot. On failure the diffs are uploaded for review.
       - run: npm run test:visual
+      # Temporary, while baselines are first taken from this browser build: the screenshots CI produced, printed
+      # into the log, because artifact storage is not reachable from every place a review happens.
+      - name: Print the screenshots CI produced
+        if: failure()
+        run: tar czf - $(find test-results/visual -name '*-actual.png') | base64 -w 76 | sed 's/^/B64:/'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

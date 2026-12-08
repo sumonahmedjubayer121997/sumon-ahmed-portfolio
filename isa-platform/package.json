@@ -30,6 +30,7 @@
     "backfill": "cd apps/collector && python -m collector.backfill",
     "compute": "node --env-file-if-exists=.env --import tsx apps/compute/src/main.ts",
     "integrity": "node --env-file-if-exists=.env --import tsx apps/compute/src/integrity-main.ts",
+    "notify": "node --env-file-if-exists=.env --import tsx apps/compute/src/notify-main.ts",
     "hooks:install": "node scripts/install-hooks.mjs",
     "storybook": "npm run storybook -w packages/ui --",
     "build-storybook": "npm run build-storybook -w packages/ui",

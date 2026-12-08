@@ -14,6 +14,8 @@ const meta = (over: Partial<ApiMeta> = {}): ApiMeta => ({
   computedAt: '2026-12-07T16:40:00.000Z',
   codeVersion: 'test',
   stale: false,
+  failingRuns: 0,
+  sample: false,
   notice: null,
   ...over,
 });
@@ -277,5 +279,18 @@ describe('policy preview', () => {
     cleanup();
     render(<PolicyPreview breaches={[{ ...breach('C'), instrumentId: 3 }]} existing={new Set()} />);
     expect(screen.getByText('This change would create 1 new breach')).toBeTruthy();
+  });
+});
+
+describe('the banner above every screen', () => {
+  it('says collection is failing after two failed runs, and labels sample data', async () => {
+    handler = (url) =>
+      url === '/api/session'
+        ? { status: 200, body: { authenticated: true } }
+        : ok(overview(), { failingRuns: 2, sample: true });
+    renderApp('/');
+    expect(await screen.findByText('Collection is failing')).toBeTruthy();
+    expect(screen.getByText(/The last 2 collections failed/)).toBeTruthy();
+    expect(screen.getByText('Sample data')).toBeTruthy();
   });
 });

@@ -22,16 +22,32 @@ function useLatestMeta(): ApiMeta | null {
 }
 
 /**
- * Says so when the data is older than the collection schedule allows (meta.stale, decided on the server). A
- * dashboard that silently shows old numbers is the failure this whole system is built to avoid.
+ * Says so when the figures cannot be trusted to be current (guide chapter 32): collection failing twice in a row,
+ * or data older than the schedule allows (both decided on the server). A dashboard that silently shows old numbers
+ * is the failure this whole system is built to avoid; a number you cannot trust must look untrustworthy.
+ * Also labels synthetic sample data, so a screenshot of it is never mistaken for, or taken as, real holdings.
  */
 export function StaleBanner() {
   const meta = useLatestMeta();
-  if (!meta?.stale) return null;
+  if (!meta) return null;
+  const asOf = meta.asOf ? fmtDateTime(meta.asOf) : 'an unknown time';
   return (
-    <Callout tone="warn" title="This data is out of date" live>
-      The latest collection is from {meta.asOf ? fmtDateTime(meta.asOf) : 'an unknown time'}, and a scheduled run is
-      overdue. Figures below may not reflect today.
-    </Callout>
+    <>
+      {meta.failingRuns >= 2 ? (
+        <Callout tone="warn" title="Collection is failing" live>
+          The last {meta.failingRuns} collections failed, so the figures below are from {asOf} and will not update until
+          it is fixed. A revoked or expired broker key is the usual cause.
+        </Callout>
+      ) : meta.stale ? (
+        <Callout tone="warn" title="This data is out of date" live>
+          The latest collection is from {asOf}, and a scheduled run is overdue. Figures below may not reflect today.
+        </Callout>
+      ) : null}
+      {meta.sample && (
+        <Callout title="Sample data">
+          Every figure here is synthetic, generated for development and demonstration. Safe to screenshot and share.
+        </Callout>
+      )}
+    </>
   );
 }

@@ -15,6 +15,13 @@ export interface ApiMeta {
   /** asOf is older than the collection schedule allows. Computed on the server, which knows the schedule. */
   stale: boolean;
   /**
+   * Consecutive failed collection runs, most recent first. One is normal (APIs have bad minutes); two is a
+   * pattern, and the interface says so before the data is old enough to count as stale.
+   */
+  failingRuns: number;
+  /** The latest snapshot is synthetic sample data (development and demo mode), never real holdings. */
+  sample: boolean;
+  /**
    * Set when the system is working but has nothing (or nothing current) to show. Distinct from an error:
    * NO_DATA means "working, empty"; a 5xx UPSTREAM_DOWN means "broken".
    */

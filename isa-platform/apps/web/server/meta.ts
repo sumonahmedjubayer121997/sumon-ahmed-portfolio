@@ -8,15 +8,32 @@ export interface Provenance {
   asOfDate: string | null;
   computedAt: Date | null;
   codeVersion: string | null;
+  /** Consecutive failed collect runs, newest first, up to the latest that succeeded. */
+  failingRuns: number;
+  sample: boolean;
 }
 
 export async function loadProvenance(sql: Sql): Promise<Provenance> {
   const [row] = await sql<
-    { as_of: Date | null; as_of_date: string | null; computed_at: Date | null; code_version: string | null }[]
+    {
+      as_of: Date | null;
+      as_of_date: string | null;
+      computed_at: Date | null;
+      code_version: string | null;
+      failing_runs: number;
+      sample: boolean | null;
+    }[]
   >`
     select
       (select max(captured_at) from position_snapshots) as as_of,
-      m.as_of_date::text as as_of_date, m.computed_at, m.code_version
+      m.as_of_date::text as as_of_date, m.computed_at, m.code_version,
+      (select count(*)::int from (
+         select sum(case when status = 'ok' then 1 else 0 end) over (order by started_at desc) as oks
+         from (select status, started_at from ingest_runs
+               where kind = 'collect' and status <> 'running' order by started_at desc limit 50) recent
+       ) r where r.oks = 0) as failing_runs,
+      (select bool_and(source = 'sample') from position_snapshots
+       where captured_at = (select max(captured_at) from position_snapshots)) as sample
     from (select 1) one
     left join lateral (
       select as_of_date, computed_at, code_version from metrics_daily
@@ -27,6 +44,8 @@ export async function loadProvenance(sql: Sql): Promise<Provenance> {
     asOfDate: row?.as_of_date ?? null,
     computedAt: row?.computed_at ?? null,
     codeVersion: row?.code_version ?? null,
+    failingRuns: row?.failing_runs ?? 0,
+    sample: row?.sample ?? false,
   };
 }
 
@@ -51,6 +70,8 @@ export function buildMeta(p: Provenance, now: Date, buildVersion: string, empty:
     computedAt: p.computedAt?.toISOString() ?? null,
     codeVersion: p.codeVersion ?? buildVersion,
     stale,
+    failingRuns: p.failingRuns,
+    sample: p.sample,
     notice,
   };
 }

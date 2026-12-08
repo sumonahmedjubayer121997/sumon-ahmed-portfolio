@@ -158,6 +158,8 @@ describe.skipIf(!hasTestDatabase)('API (real Postgres)', () => {
         computedAt: null,
         codeVersion: 'test-build',
         stale: false,
+        failingRuns: 0,
+        sample: false,
         notice: { code: 'NO_DATA', message: expect.any(String) },
       });
     });
