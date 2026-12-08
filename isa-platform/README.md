@@ -214,6 +214,11 @@ npm run compute                   # derived tables
 npm run dev                       # app and API on http://localhost:5173
 ```
 
+**If something does not work, run `npm run doctor` first.** It checks Node, `.env`, each variable, the database,
+the schema and the data, in that order, and says how to fix the first problem. "The server is not set up" on the
+sign-in screen means `.env` is missing or a variable is invalid; the message names which one. Restart `npm run dev`
+after any change to `.env`.
+
 Sign in with `curl -c jar -X POST -d '{"password":"…"}' localhost:5173/api/session`, then
 `curl -b jar localhost:5173/api/overview`.
 

@@ -11,9 +11,10 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const root = new URL('../packages/ui/storybook-static/', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../packages/ui/storybook-static/', import.meta.url));
 if (!existsSync(join(root, 'index.json'))) {
   console.error('Build Storybook first: npm run build-storybook');
   process.exit(2);

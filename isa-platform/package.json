@@ -31,7 +31,8 @@
     "hooks:install": "node scripts/install-hooks.mjs",
     "storybook": "npm run storybook -w packages/ui --",
     "build-storybook": "npm run build-storybook -w packages/ui",
-    "test:a11y": "node scripts/storybook-a11y.mjs"
+    "test:a11y": "node scripts/storybook-a11y.mjs",
+    "doctor": "node --env-file-if-exists=.env --import tsx scripts/doctor.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import tailwindcss from '@tailwindcss/vite';
@@ -84,7 +84,9 @@ function apiFunctions(): Plugin {
         void (async () => {
           try {
             if (!route) throw Object.assign(new Error('Not found'), { status: 404 });
-            const mod = (await server.ssrLoadModule(route.file)) as Record<string, (r: Request) => Promise<Response>>;
+            // A root-relative URL with forward slashes: an absolute Windows path is not a valid module id.
+            const id = '/' + relative(apiRoot, route.file).split(sep).join('/');
+            const mod = (await server.ssrLoadModule(id)) as Record<string, (r: Request) => Promise<Response>>;
             const handler = mod[req.method ?? 'GET'];
             const response = handler
               ? await handler(await toRequest(req, route.params))
@@ -95,7 +97,7 @@ function apiFunctions(): Plugin {
             await send(res, response);
           } catch (e) {
             const status = (e as { status?: number }).status ?? 500;
-            server.config.logger.error(`[api] ${pathname}: ${e instanceof Error ? e.message : String(e)}`);
+            server.config.logger.error(`[api] ${pathname}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
             res.statusCode = status;
             res.setHeader('content-type', 'application/json');
             res.end(

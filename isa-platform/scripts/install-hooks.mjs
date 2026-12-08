@@ -3,8 +3,9 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const here = resolve(new URL('..', import.meta.url).pathname);
+const here = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: here, encoding: 'utf8' }).trim();
 if (resolve(top) !== here) {
   console.log(

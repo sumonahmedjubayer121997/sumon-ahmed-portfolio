@@ -6,8 +6,9 @@
 //   4. Tailwind spacing utilities use only the nine-value set: 1, 2, 3, 4, 5, 6, 8, 12, 16 (4 to 64px).
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const SCAN = ['packages/ui/src', 'apps/web/src', 'apps/web/index.html'];
 // Token definitions: tokens.css, and theme.css, which mirrors them for Tailwind (breakpoints must be literal there).
 const TOKEN_FILES = new Set(['packages/ui/src/styles/tokens.css', 'packages/ui/src/styles/theme.css']);

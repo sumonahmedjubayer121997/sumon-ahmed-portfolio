@@ -10,8 +10,8 @@ import { z } from 'zod';
 
 const databaseUrl = z
   .string()
-  .min(1, 'DATABASE_URL is required')
-  .refine((s) => /^postgres(ql)?:\/\//.test(s), 'DATABASE_URL must be a postgres:// URL');
+  .min(1, 'is missing')
+  .refine((s) => /^postgres(ql)?:\/\//.test(s), 'must be a postgres:// URL');
 
 /** The scheduled computation job (apps/compute). */
 export const computeEnvSchema = z.object({
@@ -22,8 +22,8 @@ export const computeEnvSchema = z.object({
 /** The API functions that sit beside the web app. */
 export const apiEnvSchema = z.object({
   DATABASE_URL: databaseUrl,
-  APP_PASSWORD: z.string().min(12, 'APP_PASSWORD must be at least 12 characters'),
-  SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
+  APP_PASSWORD: z.string().min(12, 'must be at least 12 characters'),
+  SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
   CODE_VERSION: z.string().min(1).optional(),
 });
 
@@ -40,7 +40,12 @@ export function parseEnv<S extends z.ZodType>(schema: S, source: Record<string, 
   const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== undefined && v !== ''));
   const result = schema.safeParse(cleaned);
   if (!result.success) {
-    const problems = result.error.issues.map((i) => `  ${i.path.join('.') || '(root)'}: ${i.message}`).join('\n');
+    const problems = result.error.issues
+      .map((i) => {
+        const key = i.path.join('.') || '(root)';
+        return `  ${key}: ${cleaned[key] === undefined ? 'is missing' : i.message}`;
+      })
+      .join('\n');
     throw new EnvError(`Invalid environment:\n${problems}`);
   }
   return result.data;

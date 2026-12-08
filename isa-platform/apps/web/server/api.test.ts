@@ -1,4 +1,5 @@
 import { createSql } from '@isa/db';
+import { EnvError } from '@isa/domain';
 import { FIXTURE_PORTFOLIO, loadFixturePolicy, loadFixturePortfolio } from '@isa/db/fixtures';
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from '@isa/db/testing';
 import type {
@@ -51,6 +52,24 @@ describe('API without a database', () => {
     const res = await endpoints.overview(get('/api/overview'), ctxFor(offline));
     expect(res.status).toBe(503);
     expect((await body<ApiError>(res)).error.code).toBe('UPSTREAM_DOWN');
+  });
+
+  it('turns a missing or invalid .env into a readable error that names each variable, never its value', async () => {
+    const broken = () => {
+      throw new EnvError(
+        'Invalid environment:\n  APP_PASSWORD: must be at least 12 characters\n  SESSION_SECRET: is missing',
+      );
+    };
+    const res = await endpoints.session(
+      new Request('http://localhost/api/session', { method: 'POST', body: JSON.stringify({ password: 'short' }) }),
+      broken,
+    );
+    expect(res.status).toBe(500);
+    const { error } = await body<ApiError>(res);
+    expect(error.message).toBe(
+      'The server is not set up: APP_PASSWORD: must be at least 12 characters; SESSION_SECRET: is missing. Fix isa-platform/.env and restart it (npm run doctor checks it).',
+    );
+    expect(error.message).not.toContain('short');
   });
 
   it('accepts GET only on screen endpoints', async () => {
