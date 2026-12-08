@@ -11,6 +11,10 @@ updates:
       all:
         patterns: ['*']
     open-pull-requests-limit: 2
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1; a new major cannot resolve until it catches up.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: pip
     directory: /apps/collector
     schedule:
@@ -20,6 +24,11 @@ updates:
       all:
         patterns: ['*']
     open-pull-requests-limit: 1
+    ignore:
+      # Held at 2.x on purpose (pyproject.toml: <3). Version 3 moved send_default_pii and include_local_variables,
+      # the settings that keep the broker key out of error reports. Move to 3 deliberately, with that code.
+      - dependency-name: sentry-sdk
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
