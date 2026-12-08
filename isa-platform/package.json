@@ -15,7 +15,7 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "dev": "npm run dev -w apps/web --",
+    "dev": "node scripts/preflight.mjs && npm run dev -w apps/web --",
     "build": "npm run typecheck && npm run build -w apps/web",
     "typecheck": "tsc -p packages/domain && tsc -p packages/db && tsc -p packages/ui && tsc -p apps/compute && tsc -p apps/web",
     "test": "vitest run",
@@ -32,7 +32,7 @@
     "storybook": "npm run storybook -w packages/ui --",
     "build-storybook": "npm run build-storybook -w packages/ui",
     "test:a11y": "node scripts/storybook-a11y.mjs",
-    "doctor": "node --env-file-if-exists=.env --import tsx scripts/doctor.ts",
+    "doctor": "node scripts/preflight.mjs && node --env-file-if-exists=.env --import tsx scripts/doctor.ts",
     "setup:env": "node scripts/setup-env.mjs"
   },
   "devDependencies": {
