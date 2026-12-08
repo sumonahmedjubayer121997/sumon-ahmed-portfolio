@@ -13,4 +13,5 @@ export const keys = {
   risk: () => ['risk'] as const,
   watchlist: () => ['watchlist'] as const,
   journal: () => ['journal'] as const,
+  usage: () => ['usage'] as const,
 };

@@ -304,3 +304,38 @@ export interface JournalData {
   reconsiderDue: { entryId: number; ticker: string | null; since: string }[];
   reviewsDue: { entryId: number; ticker: string | null; due: string; which: '6m' | '12m' }[];
 }
+
+/** The screens whose opening is counted (guide chapter 32): the only telemetry, kept in your own database. */
+export const SCREENS = [
+  'Overview',
+  'Holdings',
+  'Holding detail',
+  'Allocation',
+  'Risk',
+  'Watchlist',
+  'Journal',
+  'Settings',
+] as const;
+export type ScreenName = (typeof SCREENS)[number];
+
+/** Every rule that can raise an alert, so one that has never fired is visible as such. */
+export const ALERT_RULES = [
+  'position_cap_cost',
+  'position_cap_growth',
+  'sector_cap',
+  'satellites_total',
+  'satellite_count',
+  'min_position',
+  'drift_band',
+  'collection_failing',
+  'data_stale',
+  'integrity',
+] as const;
+
+export interface UsageData {
+  /** Opens per screen over the last 90 days, every screen listed, most used first. */
+  screens: { screen: ScreenName; views: number; lastOpened: string | null }[];
+  /** Alerts per rule since the start, every rule listed, most frequent first. */
+  alerts: { rule: string; fired: number; lastFired: string | null }[];
+  sinceDays: number;
+}

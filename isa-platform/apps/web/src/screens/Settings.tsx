@@ -24,7 +24,7 @@ import {
   TextField,
 } from '@isa/ui';
 import { useCallback, useMemo, useState } from 'react';
-import { useAllocation, useHoldings, useProposePolicy, useSignOut } from '../api/queries';
+import { useAllocation, useHoldings, useProposePolicy, useSignOut, useUsage } from '../api/queries';
 import { num, pctIn, pctOut, useForm } from '../forms/useForm';
 import { fmtDate, fmtPct } from '../lib/format';
 import { useTheme, type ThemeMode } from '../lib/theme';
@@ -56,6 +56,11 @@ export function Settings() {
             onChange={(v: ThemeMode) => setTheme(v)}
           />
         </Card>
+      </Section>
+      <Section label="How you use this">
+        <CardBoundary label="Usage">
+          <UsageCard />
+        </CardBoundary>
       </Section>
       <Section label="Session">
         <Card as="section" aria-label="Session">
@@ -364,6 +369,75 @@ function PolicyForm({ allocation, holdings }: { allocation: AllocationData; hold
           </Button>
         </div>
       </form>
+    </Card>
+  );
+}
+
+const RULE_NAMES: Record<string, string> = {
+  position_cap_cost: 'Position over its cap at cost',
+  position_cap_growth: 'Position over its cap after growth',
+  sector_cap: 'Sector over its cap',
+  satellites_total: 'Satellites over their total',
+  satellite_count: 'Too many satellites',
+  min_position: 'Position under the minimum',
+  drift_band: 'Drift outside the band',
+  collection_failing: 'Collection failing',
+  data_stale: 'Data out of date',
+  integrity: 'Integrity check',
+};
+
+/**
+ * Which screens earned their place, and which alert rules ever fired (guide chapter 32). Counted in your own
+ * database and shown only here. After three months, expect a screen nobody opens; a rule that never fired is
+ * either well chosen or broken, and worth finding out which.
+ */
+function UsageCard() {
+  const query = useUsage();
+  if (query.isPending) return <Skeleton height="var(--s-9)" />;
+  if (query.isError) return <ErrorState message={query.error.message} />;
+  const { screens, alerts, sinceDays } = query.data.data;
+  return (
+    <Card as="section" aria-label="Usage">
+      <div className="isa-grid">
+        <table className="isa-table">
+          <caption className="micro isa-table__caption">Screens opened, last {sinceDays} days</caption>
+          <thead>
+            <tr>
+              <th scope="col">Screen</th>
+              <th scope="col" className="is-num">
+                Opened
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {screens.map((s) => (
+              <tr key={s.screen}>
+                <td>{s.screen}</td>
+                <td className="is-num">{s.views === 0 ? 'never' : s.views}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="isa-table">
+          <caption className="micro isa-table__caption">Alerts by rule, since the start</caption>
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col" className="is-num">
+                Fired
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {alerts.map((a) => (
+              <tr key={a.rule}>
+                <td>{RULE_NAMES[a.rule] ?? a.rule}</td>
+                <td className="is-num">{a.fired === 0 ? 'never' : a.fired}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

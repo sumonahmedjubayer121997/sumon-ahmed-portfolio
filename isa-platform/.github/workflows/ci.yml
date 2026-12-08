@@ -55,8 +55,9 @@ jobs:
       - run: npm run test:a11y
       # Every chart story against its committed screenshot. On failure the diffs are uploaded for review.
       - run: npm run test:visual
-      # Temporary, while baselines are first taken from this browser build: the screenshots CI produced, printed
-      # into the log, because artifact storage is not reachable from every place a review happens.
+      # Baselines come from this browser build, not a laptop's: fonts rasterise differently between builds. On a
+      # failure the screenshots CI produced are also printed into the log, for reviewers who cannot reach artifact
+      # storage. Review every one before it becomes a baseline.
       - name: Print the screenshots CI produced
         if: failure()
         run: tar czf - $(find test-results/visual -name '*-actual.png') | base64 -w 76 | sed 's/^/B64:/'
@@ -103,7 +104,8 @@ jobs:
       - run: npm run db:migrate
       - run: npm run db:seed:sample
       - run: npm run compute
-      - run: npm run test:e2e
+      # Against the deployment artifacts (bundled functions, built pages, security headers), not the dev server.
+      - run: npm run test:e2e:prod
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

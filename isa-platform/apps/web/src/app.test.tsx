@@ -291,6 +291,6 @@ describe('the banner above every screen', () => {
     renderApp('/');
     expect(await screen.findByText('Collection is failing')).toBeTruthy();
     expect(screen.getByText(/The last 2 collections failed/)).toBeTruthy();
-    expect(screen.getByText('Sample data')).toBeTruthy();
+    expect(screen.getByText('Sample data:')).toBeTruthy(); // the quiet label, not a warning
   });
 });

@@ -44,9 +44,12 @@ export function StaleBanner() {
         </Callout>
       ) : null}
       {meta.sample && (
-        <Callout title="Sample data">
-          Every figure here is synthetic, generated for development and demonstration. Safe to screenshot and share.
-        </Callout>
+        <p className="isa-sample-note">
+          <span className="isa-sample-note__dot" aria-hidden="true" />
+          <span>
+            <strong>Sample data:</strong> every figure is synthetic, safe to screenshot and share.
+          </span>
+        </p>
       )}
     </>
   );

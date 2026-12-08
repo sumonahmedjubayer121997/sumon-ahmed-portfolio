@@ -49,6 +49,29 @@
 .isa-shell__main > .isa-callout {
   margin-bottom: var(--s-6);
 }
+/* A quiet label, not a warning: synthetic data is the expected state in development and demo mode. */
+.isa-sample-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-5);
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  color: var(--ink-secondary);
+  font-size: var(--size-caption);
+}
+.isa-sample-note strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.isa-sample-note__dot {
+  width: calc(var(--s-1) * 1.5);
+  height: calc(var(--s-1) * 1.5);
+  border-radius: 50%;
+  background: var(--ink-secondary);
+}
 .isa-shell__main:focus {
   outline: none; /* focused programmatically by the skip link; the content itself is not a control */
 }
@@ -718,6 +741,10 @@
   overflow: auto;
   max-height: calc(var(--h-row-compact) * 16);
   border-radius: var(--r-tile);
+}
+.isa-table__caption {
+  padding-bottom: var(--s-3);
+  text-align: left;
 }
 .isa-table {
   width: 100%;

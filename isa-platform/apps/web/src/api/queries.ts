@@ -11,6 +11,7 @@ import type {
   ReconsiderInput,
   ReviewInput,
   RiskData,
+  UsageData,
   WatchlistData,
   WatchlistInput,
 } from '@isa/domain';
@@ -54,6 +55,8 @@ export const useRisk = () =>
   useQuery({ queryKey: keys.risk(), queryFn: () => api.get<ApiResponse<RiskData>>('/api/risk') });
 export const useWatchlist = () =>
   useQuery({ queryKey: keys.watchlist(), queryFn: () => api.get<ApiResponse<WatchlistData>>('/api/watchlist') });
+export const useUsage = () =>
+  useQuery({ queryKey: keys.usage(), queryFn: () => api.get<{ data: UsageData }>('/api/usage') });
 export const useJournal = () =>
   useQuery({ queryKey: keys.journal(), queryFn: () => api.get<ApiResponse<JournalData>>('/api/journal') });
 

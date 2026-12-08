@@ -1,0 +1,130 @@
+# Deployment (guide chapter 31): production on every green push to main, and a preview with its own branch database
+# for every pull request. The web app, the collector and the migrations deploy separately: a broken frontend deploy
+# never stops collection, and they share nothing but the database.
+#
+#   pull request  ->  Neon branch database -> migrate it -> build -> preview deployment -> smoke check
+#   PR closed     ->  delete the branch database
+#   CI green on main -> migrate production -> build -> production deployment -> smoke check
+#
+# Migrations are expand-only (add, never drop in the same deploy), so a rollback of the app is always safe: promote
+# the previous deployment in Vercel (Deployments -> ... -> Promote) or `npx vercel rollback`. See docs/DEPLOY.md.
+#
+# Inactive while isa-platform lives inside the portfolio repository. Needs secrets VERCEL_TOKEN, VERCEL_ORG_ID,
+# VERCEL_PROJECT_ID, NEON_API_KEY, DATABASE_URL (production), and the variable NEON_PROJECT_ID. APP_PASSWORD and
+# SESSION_SECRET live in the Vercel project's environment variables, for Preview and Production.
+name: Deploy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.pull_request.number || 'production' }}
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  VERCEL_CLI: vercel@66.6.0
+
+jobs:
+  preview:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # A copy of production's data for this pull request: a migration under review never touches production.
+      - name: Branch database
+        id: branch
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: preview/pr-${{ github.event.number }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+      - name: Migrate the branch database
+        env:
+          DATABASE_URL: ${{ steps.branch.outputs.db_url }}
+        run: npm run db:migrate
+      - run: npm run build:vercel
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      - run: npm run check:bundle
+      - name: Deploy the preview
+        id: deploy
+        working-directory: apps/web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          BRANCH_DATABASE_URL: ${{ steps.branch.outputs.db_url }}
+        run: |
+          url=$(npx -y "$VERCEL_CLI" deploy --prebuilt --token "$VERCEL_TOKEN" \
+            --env DATABASE_URL="$BRANCH_DATABASE_URL" --env CODE_VERSION="${{ github.sha }}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke check
+        run: node scripts/smoke.mjs "${{ steps.deploy.outputs.url }}"
+
+  cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch: preview/pr-${{ github.event.number }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+  production:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Never by hand in a console: the next environment would not have it.
+      - name: Migrate production
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:migrate
+      - run: npm run build:vercel
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      - run: npm run check:bundle
+      - name: Deploy to production
+        id: deploy
+        working-directory: apps/web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          url=$(npx -y "$VERCEL_CLI" deploy --prebuilt --prod --token "$VERCEL_TOKEN" \
+            --env CODE_VERSION="${{ github.event.workflow_run.head_sha }}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Production: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke check
+        run: node scripts/smoke.mjs "${{ steps.deploy.outputs.url }}"
+      - name: How to roll back
+        if: failure()
+        run: |
+          echo "The deploy or its smoke check failed. Promote the previous deployment in Vercel (Deployments, then" \
+               "Promote to Production), or run: npx $VERCEL_CLI rollback --token <token>. The database needs nothing:" \
+               "migrations only ever add." >> "$GITHUB_STEP_SUMMARY"

@@ -16,7 +16,9 @@
   },
   "scripts": {
     "dev": "node scripts/preflight.mjs && npm run dev -w apps/web --",
+    "demo": "node scripts/demo.mjs",
     "build": "npm run typecheck && npm run build -w apps/web",
+    "build:vercel": "node scripts/build-vercel.mjs",
     "typecheck": "tsc -p packages/domain && tsc -p packages/db && tsc -p packages/ui && tsc -p apps/compute && tsc -p apps/web && tsc -p tests",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -39,6 +41,7 @@
     "audit:history": "node scripts/scan-history.mjs",
     "test:visual": "playwright test -c playwright.visual.config.ts",
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
+    "test:e2e:prod": "npm run build:vercel && playwright test -c playwright.prod.config.ts",
     "doctor": "node scripts/preflight.mjs && node --env-file-if-exists=.env --import tsx scripts/doctor.ts",
     "setup:env": "node scripts/setup-env.mjs"
   },
@@ -48,6 +51,7 @@
     "@playwright/test": "^1.65.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.5",
+    "esbuild": "0.28.2",
     "eslint": "^10.0.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "^4.11.0",

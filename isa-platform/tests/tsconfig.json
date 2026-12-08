@@ -5,5 +5,10 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["**/*.ts", "../playwright.e2e.config.ts", "../playwright.visual.config.ts"]
+  "include": [
+    "**/*.ts",
+    "../playwright.e2e.config.ts",
+    "../playwright.visual.config.ts",
+    "../playwright.prod.config.ts"
+  ]
 }

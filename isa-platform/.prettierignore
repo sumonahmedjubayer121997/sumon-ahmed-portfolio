@@ -5,3 +5,8 @@ package-lock.json
 apps/collector
 db/migrations
 packages/ui/storybook-static
+
+# Build output and test reports
+**/.vercel
+test-results
+playwright-report

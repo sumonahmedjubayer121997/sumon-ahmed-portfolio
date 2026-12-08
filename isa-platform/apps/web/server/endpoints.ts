@@ -8,6 +8,7 @@ import { getHoldings } from './screens/holdings';
 import { getJournal } from './screens/journal';
 import { getOverview } from './screens/overview';
 import { getRisk } from './screens/risk';
+import { getUsage, recordScreenView } from './screens/usage';
 import { getWatchlist } from './screens/watchlist';
 import {
   completeReview,
@@ -90,6 +91,24 @@ export const holdingDetail = route(async (req, ctx) => {
   const range = parseRange(url.searchParams.get('range'));
   return json(await getHoldingDetail(ctx.sql, ctx.now(), ctx.buildVersion, ticker, range));
 });
+
+/** GET: screens opened and alerts fired. POST { screen }: count one opening of a screen. */
+export const usage = route(
+  async (req, ctx) => {
+    if (req.method === 'POST') {
+      let body: unknown;
+      try {
+        body = await req.json();
+      } catch {
+        return apiError('BAD_REQUEST', 'Send JSON: { "screen": "Risk" }');
+      }
+      await recordScreenView(ctx.sql, ctx.now(), body);
+      return new Response(null, { status: 204, headers: { 'cache-control': NO_STORE } });
+    }
+    return json(await getUsage(ctx.sql, ctx.now()), 200, { 'cache-control': NO_STORE });
+  },
+  { methods: ['GET', 'POST'] },
+);
 
 /**
  * POST { password } signs in and sets the session cookie; DELETE signs out; GET reports whether signed in.
