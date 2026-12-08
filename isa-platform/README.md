@@ -1,0 +1,156 @@
+# ISA Platform
+
+A personal investment instrument for one UK Stocks and Shares ISA, built by following _Building an Investment Data
+Platform_. Phase 6 adds a public data-visualisation publication fed by it.
+
+> **Status: Phase 0 (Decisions).** No code yet, on purpose. The guide's order is decisions, then the data layer, then
+> the design system, then the screens.
+>
+> **Where this lives:** this folder is a temporary home inside the portfolio repository. The guide asks for a separate
+> repository (`isa-platform`), and this folder moves there unchanged once it exists. See D-012 in
+> [docs/DECISIONS.md](docs/DECISIONS.md).
+
+**Draft notice.** The two paragraphs below and the requirement cuts were drafted from the guide. Rewrite them in your
+own words: the guide treats them as yours, and you will refer back to them every time you want to add something.
+
+## What it is for
+
+This is a personal instrument for one UK Stocks and Shares ISA. It collects my positions and prices on a schedule,
+measures them against an investment policy I wrote down, and computes risk properly: volatility, correlation, drawdown
+and how much each holding contributes to the whole. Every number it shows can be traced back to the stored data and the
+formula that produced it. Its main screen answers one question: am I inside my policy? When that answer changes it
+tells me once, and otherwise it stays quiet.
+
+## What it will never do
+
+It will never place an order: the broker key is read-only, so the system cannot trade. It will not show real-time
+prices, predict prices, or give buy and sell signals. It is for one person, and it will never have accounts, sharing or
+social features. It will not notify me about price moves, only about policy breaches and events that change what a
+company is. Nothing in it should depend on me opening it every day.
+
+## The question the home screen answers
+
+**Am I inside my policy?**
+
+It has a yes or no answer, it changes rarely, and when it changes there is something to do. Portfolio value is a
+secondary figure, never the headline.
+
+## Non-goals
+
+- No order placement, ever. The broker API key is read-scoped.
+- No real-time data. The collection interval is a product decision, not a limitation.
+- No multi-user, no sharing, no social features.
+- No price prediction, no buy or sell signals.
+- No feature whose value depends on me looking at the site daily.
+
+## How often it speaks
+
+Five cadences that look like one. The database should be busy; the phone should be almost silent.
+
+| Layer        | Interval                                          | Speaks?                 |
+| ------------ | ------------------------------------------------- | ----------------------- |
+| Collection   | Every few hours (proposed schedule in D-009)      | Silent                  |
+| Computation  | Every collection run                              | Silent                  |
+| Notification | Only on a policy breach or a filing event         | Rare by construction    |
+| Review       | Allocation monthly, everything quarterly          | On the dashboard only   |
+| Decision     | Quarterly, plus a seven-day cooling rule on sales | Enforced by the journal |
+
+**Worth an interruption:** a policy breach (a position over its cap by value or by cost, a sector over its ceiling, a
+holding below the minimum size, drift outside the rebalancing band), or a thesis-invalidating filing (late-filing
+notice, restatement, material weakness in internal controls, auditor change, dividend suspension).
+
+**Never reaches the phone:** price-move thresholds, technical thresholds (RSI, moving-average crossings), daily
+summaries. These belong on the dashboard as context and nowhere else.
+
+## Requirements
+
+### Functional
+
+| Ref | Requirement                                                           | Phase |
+| --- | --------------------------------------------------------------------- | ----- |
+| F1  | Collect positions and cash from the broker on a schedule              | 1     |
+| F2  | Collect daily prices for every held and watched instrument            | 1     |
+| F3  | Store policy limits and target weights as versioned data              | 1     |
+| F4  | Compute weights, drift and band status on every run                   | 1     |
+| F5  | Compute volatility, correlation, drawdown and risk contribution daily | 1     |
+| F6  | Expose one endpoint per screen                                        | 1     |
+| F7  | Render seven screens, responsive from 360px upward                    | 3     |
+| F8  | Every chart has loading, empty and error states                       | 3     |
+| F9  | Filters and ranges are held in the URL                                | 3     |
+| F10 | Every chart has a table view and an accessible label                  | 4     |
+| F11 | Notify on policy breach and on filing events only                     | 5     |
+| F12 | Record a decision journal entry with a review date                    | 5     |
+| F13 | Enforce a seven-day wait on sales logged at high emotional state      | 5     |
+
+### Non-functional
+
+| Ref | Requirement                                                     |
+| --- | --------------------------------------------------------------- |
+| N1  | Every displayed number traceable to stored inputs               |
+| N2  | Largest contentful paint under 2.5s on a throttled connection   |
+| N3  | Initial JavaScript under 250KB compressed                       |
+| N4  | Chart re-render on filter change under 16ms                     |
+| N5  | WCAG 2.2 AA: contrast, focus, keyboard, no colour-only meaning  |
+| N6  | Ingestion idempotent; reruns cannot duplicate rows              |
+| N7  | Ingestion failure visible within one hour                       |
+| N8  | No secret in the repository, the client bundle, or the database |
+| N9  | Broker credentials read-scoped; the system cannot trade         |
+
+N1 is the one to defend hardest: any figure on screen can be opened to show the rows and the arithmetic behind it.
+
+### Cuts
+
+None made yet. Deciding what to cut is yours. Two candidates, with the reason each might go:
+
+- **F11, filing events only (keep policy breaches).** Filing alerts need a second data source. US holdings have SEC
+  EDGAR (free). UK holdings have Companies House filing history (free), but market announcements (RNS) have no free
+  feed. If no source covers what you hold, defer this half rather than build a weak version.
+- **F2, "watched" instruments.** If you do not keep a watchlist, cut the watchlist and its screen, and collect prices
+  for held instruments only.
+
+Every N row stays: each one can be tested, and together they define the difference between an instrument and a
+dashboard.
+
+## The three gates
+
+A gate is answered from evidence, not from my opinion of my own work. Nothing moves on until it is ticked.
+
+- [ ] **Gate 1, after Phase 1.** Positions and prices land on a schedule with no manual step; twenty consecutive runs
+      without intervention; no duplicate rows; no timezone drift.
+- [ ] **Gate 2, after Phase 3.** A stranger, shown the overview and asked "is anything wrong here?", answers correctly
+      within ten seconds.
+- [ ] **Gate 3, after Phase 5.** A month runs untouched, I can prove it from the data rather than from memory, and a
+      deliberate break produces a notification within the hour.
+
+## What "done" means
+
+The instrument is done when all of these are true. Not how many charts it has, how it looks, or how often I use it.
+
+- [ ] It collects positions and prices on a schedule with no manual step.
+- [ ] Every number in the formula reference is computed from stored raw data, not typed.
+- [ ] Every computed number can be traced to its inputs on screen.
+- [ ] Policy limits live in the database, and a breach generates exactly one notification.
+- [ ] It runs for a month without me touching it, and I notice if it stops.
+- [ ] A stranger looking at the main screen can say, within ten seconds, whether anything is wrong.
+
+## Build plan
+
+Seven phases, fifty steps. The full plan, with a "done when" test per step, is in the _50-Step Build Plan_ PDF.
+
+| Phase | Steps | Delivers                                                       | Realistic time            |
+| ----- | ----- | -------------------------------------------------------------- | ------------------------- |
+| 0     | 1-7   | Decisions, non-goals, requirements (this document)             | One evening               |
+| 1     | 8-20  | Workspace, schema, ingestion, formula engine, API; Gate 1      | Two to three weekends     |
+| 2     | 21-27 | Design tokens and a component library                          | One to two weeks          |
+| 3     | 28-34 | Shell, routing, state and the seven screens; Gate 2            | Two to three weeks        |
+| 4     | 35-42 | Every chart, map and interaction                               | Two to four months        |
+| 5     | 43-48 | Tests, accessibility, security, deployment, monitoring; Gate 3 | One weekend, then ongoing |
+| 6     | 49-50 | Publication, mobile, scaling                                   | Open-ended                |
+
+## Working habits
+
+- End every session with one line in [docs/PROGRESS.md](docs/PROGRESS.md): what was done, and the next concrete action.
+- Never leave broken code on the main branch. Stash it or branch it.
+- Record every non-obvious choice in [docs/DECISIONS.md](docs/DECISIONS.md), dated.
+
+_This is a technical project, not financial advice._
